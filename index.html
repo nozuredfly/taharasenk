@@ -43,9 +43,13 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 .pop td:first-child{color:#888;white-space:nowrap}
 .pop .note{color:#999;font-size:11px;margin-top:6px}
 #modes{position:absolute;top:calc(env(safe-area-inset-top) + 58px);left:8px;z-index:999;display:flex;background:#fff;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.2);overflow:hidden}
-#modes button{border:none;background:#fff;font-size:13px;padding:8px 9px;color:#333}
+#modes button{border:none;background:#fff;font-size:13px;padding:8px 8px;color:#333}
 #modes button.on{background:#2b4c7e;color:#fff;font-weight:bold}
-#legend{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 100px);z-index:998;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:none;max-width:60vw}
+#legend{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 100px);z-index:998;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:none;max-width:60vw;max-height:52vh;overflow:auto}
+#legend.mini>*:not(.lh){display:none}
+#legend .lh{cursor:pointer;display:block}
+#legend .lh:after{content:' ▾';color:#999}
+#legend.mini .lh:after{content:' ▸'}
 #legend .bar{height:10px;width:150px;border-radius:3px;margin:4px 0 2px}
 #legend .ends{display:flex;justify-content:space-between;color:#555}
 .pop .big{font-size:15px;font-weight:bold}
@@ -68,6 +72,12 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 #legend .lrow{display:flex;align-items:center;gap:6px;margin-top:3px}
 #legend .lbtn{margin-top:6px;display:flex;gap:6px}
 #legend .lbtn button{font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #ccc;background:#f7f7f7}
+.ptab{width:100%;border-collapse:collapse;font-size:13px}
+.ptab th,.ptab td{padding:8px 6px;border-bottom:1px solid #f0f0f0;text-align:right;white-space:nowrap}
+.ptab th{color:#888;font-weight:normal;position:sticky;top:0;background:#fff}
+.ptab td:first-child,.ptab th:first-child{text-align:left}
+.sec{padding:10px 12px 4px;font-weight:bold;font-size:14px;color:#2b4c7e}
+.secnote{padding:0 12px 6px;font-size:12px;color:#888}
 </style>
 </head>
 <body>
@@ -77,7 +87,7 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
   <button class="btn" id="listBtn">一覧</button>
 </div>
 <div id="sug"></div>
-<div id="modes"><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権者数</button><button data-m="early">期日前</button><button data-m="jiban">地盤</button></div>
+<div id="modes"><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button></div>
 <div id="legend"></div>
 <div id="modal"><div id="mbox"></div></div>
 <div id="fab">
@@ -100,6 +110,7 @@ const MODES = {
   rate: { name: '投票率（2023）', key: 'rate', unit: '%', hue: 215, fmt: x => x.toFixed(1) + '%', hint: '濃いほど投票率が高い' },
   abst: { name: '棄権した人の数（2023）', key: 'abst', unit: '人', hue: 25, fmt: x => x.toLocaleString() + '人', hint: '濃いほど投票に行かなかった人が多い' },
   jiban: { name: '地盤（入力した情報）' },
+  power: { name: '勢力分布' },
   early: { name: '期日前投票の割合（2023）', key: 'earlyR', unit: '%', hue: 275, fmt: x => x.toFixed(1) + '%', hint: '投票した人のうち期日前の割合。濃いほど高い' },
 };
 let mode = 'area';
@@ -158,6 +169,28 @@ function heat(i) {
   const [lo, hi] = range(m.key), t = (d.v[m.key] - lo) / (hi - lo || 1);
   return `hsl(${m.hue},70%,${Math.round(88 - t * 55)}%)`;
 }
+const W = { home: 3, strong: 2, some: 1 };
+const PAL = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6','#9a6324','#469990','#800000','#808000','#000075','#bfef45','#fabed4','#dcbeff','#aaffc3','#ffd8b1','#1abc9c','#c9a000','#7f7fff'];
+const pcol = n => { const k = PEOPLE.findIndex(p => p.n === n); return k < 0 ? '#555' : k < PAL.length ? PAL[k] : `hsl(${Math.round((k * 137.508) % 360)},60%,45%)`; };
+function topOf(i) {
+  const es = J[D[i].n] || [];
+  if (!es.length) return { kind: 'empty', who: [] };
+  const w = Math.max(...es.map(e => W[e.lv] || 0));
+  const who = [...new Set(es.filter(e => (W[e.lv] || 0) === w).map(e => e.who))];
+  return { kind: who.length > 1 ? 'clash' : 'one', who, lv: Object.keys(W).find(k => W[k] === w) };
+}
+function powerColor(i) { const t = topOf(i); return t.kind === 'empty' ? '#fff3bf' : t.kind === 'clash' ? '#868e96' : pcol(t.who[0]); }
+function powerStats() {
+  const st = {};
+  PEOPLE.forEach(p => st[p.n] = { n: p.n, home: 0, strong: 0, some: 0, elec: 0, top: 0, topElec: 0 });
+  D.forEach((d, i) => {
+    const seen = new Set();
+    (J[d.n] || []).forEach(e => { const s = st[e.who] || (st[e.who] = { n: e.who, home: 0, strong: 0, some: 0, elec: 0, top: 0, topElec: 0 });
+      s[e.lv]++; if (!seen.has(e.who) && (e.lv === 'home' || e.lv === 'strong')) { s.elec += d.v ? d.v.elec : 0; seen.add(e.who); } });
+    const t = topOf(i); if (t.kind === 'one') { st[t.who[0]].top++; st[t.who[0]].topElec += d.v ? d.v.elec : 0; }
+  });
+  return Object.values(st).filter(s => s.home + s.strong + s.some > 0).sort((a, b) => b.topElec - a.topElec || b.elec - a.elec);
+}
 function jibanColor(i) {
   const es = J[D[i].n] || [];
   if (focusWho) { const e = es.find(x => x.who === focusWho); return e ? LEVELS[e.lv][1] : '#e9ecef'; }
@@ -170,6 +203,7 @@ function jibanHtml(i) {
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function style(i, on) {
+  if (mode === 'power') return { color: on ? '#222' : '#fff', weight: on ? 3 : 1, opacity: 1, fillColor: powerColor(i), fillOpacity: .6 };
   if (mode === 'jiban') {
     const fc = jibanColor(i);
     return { color: on ? '#222' : '#fff', weight: on ? 3 : 1, opacity: 1, fillColor: fc, fillOpacity: .65 };
@@ -213,7 +247,28 @@ map.on('popupclose', () => { document.getElementById('legend').style.visibility 
 
 // 一覧
 const list = document.getElementById('list');
+function renderPower() {
+  const st = powerStats();
+  const clash = D.map((d, i) => ({ d, i, t: topOf(i) })).filter(x => x.t.kind === 'clash');
+  const hot = D.map((d, i) => ({ d, i, n: (J[d.n] || []).filter(e => W[e.lv] >= 2).length })).filter(x => x.n >= 2).sort((a, b) => b.n - a.n);
+  const empty = D.map((d, i) => ({ d, i })).filter(x => !(J[x.d.n] || []).length);
+  const sum = (a, k) => a.reduce((s, x) => s + (x.d.v ? x.d.v[k] : 0), 0);
+  document.getElementById('ptitle').textContent = '勢力表（入力した地盤から集計）';
+  list.innerHTML = `<div class="sec">人物ごとの勢力</div>
+  <div class="secnote">一番手＝その投票区で一番強い（単独）。有権者＝自宅・強いの投票区の有権者合計（2023年）。行をタップで地図に表示。</div>
+  <table class="ptab"><tr><th>人物</th><th>一番手</th><th>自宅</th><th>強い</th><th>一部</th><th>有権者</th></tr>
+  ${st.map(x => `<tr class="prow" data-who="${esc(x.n)}"><td><i class="sw" style="background:${pcol(x.n)}"></i> ${esc(x.n)}</td><td>${x.top}</td><td>${x.home}</td><td>${x.strong}</td><td>${x.some}</td><td>${x.elec.toLocaleString()}</td></tr>`).join('')}</table>
+  <div class="sec">激戦区（強い以上が2人以上）${hot.length}区</div>
+  ${hot.map(x => `<div class="row" data-i="${x.i}"><span>${x.d.n}</span><small>${(J[x.d.n] || []).filter(e => W[e.lv] >= 2).map(e => esc(e.who)).join('・')}</small></div>`).join('') || '<div class="secnote">なし</div>'}
+  <div class="sec">空白区（だれも入っていない）${empty.length}区</div>
+  <div class="secnote">有権者 ${sum(empty, 'elec').toLocaleString()}人・前回棄権 ${sum(empty, 'abst').toLocaleString()}人</div>
+  ${empty.map(x => `<div class="row" data-i="${x.i}"><span>${x.d.n}</span><small>有権者 ${x.d.v ? x.d.v.elec.toLocaleString() : '—'}人</small></div>`).join('')}`;
+  list.querySelectorAll('.prow').forEach(r => r.onclick = () => { focusWho = r.dataset.who; panel.classList.remove('open'); setMode('jiban'); });
+}
+function openPower() { renderPower(); panel.classList.add('open'); }
+window.openPower = openPower;
 function renderList() {
+  if (mode === 'power') return renderPower();
   const m = MODES[mode];
   let order = D.map((d, i) => i);
   if (mode === 'jiban') order.sort((a, b) => (J[D[a].n] || []).length - (J[D[b].n] || []).length);
@@ -229,14 +284,22 @@ function setMode(m) {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   layers.forEach((l, i) => l.setStyle(style(i, i === sel)));
   const M = MODES[m];
-  D.forEach(d => d.lbl.setTooltipContent(m === 'jiban' ? `${d.n}<br>${(J[d.n] || []).map(e => e.who).join('・') || '（空白）'}` : M.key && d.v ? `${d.n}<br>${M.fmt(d.v[M.key])}` : d.n));
+  D.forEach((d, i) => d.lbl.setTooltipContent(m === 'power' ? (() => { const t = topOf(i); return `${d.n}<br>${t.kind === 'empty' ? '（空白）' : t.kind === 'clash' ? '競合：' + t.who.join('・') : t.who[0]}`; })() : m === 'jiban' ? `${d.n}<br>${(J[d.n] || []).map(e => e.who).join('・') || '（空白）'}` : M.key && d.v ? `${d.n}<br>${M.fmt(d.v[M.key])}` : d.n));
   const lg = document.getElementById('legend');
   if (M.key) {
     const [lo, hi] = range(M.key);
-    lg.innerHTML = `<b>${M.name}</b><div class="bar" style="background:linear-gradient(90deg,hsl(${M.hue},70%,88%),hsl(${M.hue},70%,33%))"></div><div class="ends"><span>${M.fmt(lo)}</span><span>${M.fmt(hi)}</span></div><div style="color:#777;margin-top:2px">${M.hint}</div>`;
+    lg.innerHTML = `<b class="lh">${M.name}</b><div class="bar" style="background:linear-gradient(90deg,hsl(${M.hue},70%,88%),hsl(${M.hue},70%,33%))"></div><div class="ends"><span>${M.fmt(lo)}</span><span>${M.fmt(hi)}</span></div><div style="color:#777;margin-top:2px">${M.hint}</div>`;
+    lg.style.display = 'block';
+  } else if (m === 'power') {
+    const st = powerStats().filter(x => x.top > 0);
+    lg.innerHTML = `<b class="lh">勢力分布</b><div style="color:#777">各投票区で一番強い人の色</div>
+      ${st.map(x => `<div class="lrow"><i class="sw" style="background:${pcol(x.n)}"></i>${esc(x.n)}（${x.top}区）</div>`).join('')}
+      <div class="lrow"><i class="sw" style="background:#868e96"></i>競合（同じ強さが複数）</div>
+      <div class="lrow"><i class="sw" style="background:#fff3bf"></i>空白</div>
+      <div class="lbtn"><button onclick="openPower()">勢力表を見る</button></div>`;
     lg.style.display = 'block';
   } else if (m === 'jiban') {
-    lg.innerHTML = `<b>地盤（入力した情報）</b>
+    lg.innerHTML = `<b class="lh">地盤（入力した情報）</b>
       <select id="who"><option value="">全員（人数で色分け）</option>${PEOPLE.map(p => `<option ${p.n === focusWho ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select>
       ${focusWho ? Object.values(LEVELS).map(l => `<div class="lrow"><i class="sw" style="background:${l[1]}"></i>${l[0]}</div>`).join('')
         : ['空白（だれもいない）', '1人', '2人', '3人以上'].map((t, k) => `<div class="lrow"><i class="sw" style="background:${['#ffe066', '#b2f2bb', '#69db7c', '#2f9e44'][k]}"></i>${t}</div>`).join('')}
@@ -246,6 +309,7 @@ function setMode(m) {
   } else lg.style.display = 'none';
   renderList();
 }
+document.getElementById('legend').addEventListener('click', e => { if (e.target.classList.contains('lh')) e.currentTarget.classList.toggle('mini'); });
 document.getElementById('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
 list.onclick = e => {
   const r = e.target.closest('.row'); if (!r) return;
