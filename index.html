@@ -43,7 +43,7 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 .pop td:first-child{color:#888;white-space:nowrap}
 .pop .note{color:#999;font-size:11px;margin-top:6px}
 #modes{position:absolute;top:calc(env(safe-area-inset-top) + 58px);left:8px;z-index:999;display:flex;background:#fff;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.2);overflow:hidden}
-#modes button{border:none;background:#fff;font-size:13px;padding:8px 8px;color:#333}
+#modes button{border:none;background:#fff;font-size:13px;padding:8px 6px;color:#333}
 #modes button.on{background:#2b4c7e;color:#fff;font-weight:bold}
 #legend{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 100px);z-index:998;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:none;max-width:60vw;max-height:52vh;overflow:auto}
 #legend.mini>*:not(.lh){display:none}
@@ -89,7 +89,7 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
   <button class="btn" id="listBtn">一覧</button>
 </div>
 <div id="sug"></div>
-<div id="modes"><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button></div>
+<div id="modes"><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button><button data-m="region">地域</button></div>
 <div id="legend"></div>
 <div id="modal"><div id="mbox"></div></div>
 <div id="fab">
@@ -113,9 +113,61 @@ const MODES = {
   abst: { name: '棄権した人の数（2023）', key: 'abst', unit: '人', hue: 25, fmt: x => x.toLocaleString() + '人', hint: '濃いほど投票に行かなかった人が多い' },
   jiban: { name: '地盤（入力した情報）' },
   power: { name: '勢力分布' },
+  region: { name: '地域の特徴' },
   early: { name: '期日前投票の割合（2023）', key: 'earlyR', unit: '%', hue: 275, fmt: x => x.toFixed(1) + '%', hint: '投票した人のうち期日前の割合。濃いほど高い' },
 };
 let mode = 'area';
+// 投票区の地域特徴（選挙対策データ「投票区の地域特徴」シートより。国勢調査2020・住基2026.10・農林業センサス2020・漁業センサス2018）
+const RG = {"東部": {"type": "住宅地型（新興住宅地・世帯増加）", "why": "持ち家88%・共同住宅7%・世帯10年+11.9%/人口-4.4%（市-10.1%）｜年少人口多め（16%）", "hh": 1439.0, "pop": 3859.0, "per": 2.68, "hh5": 5.4, "hh10": 11.9, "pop10": -4.4, "old": 26.7, "kid": 16.2, "agri": 15.9, "fishP": 0.4, "mfg": 25.4, "own": 88.4, "apt": 6.6, "farmR": 7.5, "crop": "露地野菜51 / 施設野菜11 / 稲作7", "fishN": null, "shared": ""}, "童浦": {"type": "工業・社宅型", "why": "製造業52%（市20%）・給与住宅24%・民営借家10%・共同住宅37%", "hh": 2072.0, "pop": 4344.0, "per": 2.1, "hh5": 9.3, "hh10": 1.3, "pop10": -17.3, "old": 16.2, "kid": 15.3, "agri": 9.0, "fishP": 0.1, "mfg": 52.3, "own": 53.0, "apt": 37.1, "farmR": 6.9, "crop": "露地野菜46 / 花き20 / 稲作9", "fishN": null, "shared": ""}, "童浦第2": {"type": "工業・賃貸アパート型", "why": "製造業40%（市20%）・給与住宅15%・民営借家34%・共同住宅50%｜世帯増加", "hh": 1115.0, "pop": 2369.0, "per": 2.12, "hh5": 10.5, "hh10": 18.9, "pop10": -2.9, "old": 18.9, "kid": 13.7, "agri": 10.3, "fishP": 0.0, "mfg": 39.9, "own": 45.5, "apt": 50.0, "farmR": 7.4, "crop": "露地野菜22 / 稲作8 / 花き6", "fishN": null, "shared": ""}, "大久保": {"type": "農業兼業型（露地野菜）", "why": "農業就業者30%・農家数÷世帯19%・製造業20%｜年少人口多め（21%）", "hh": 542.0, "pop": 1633.0, "per": 3.01, "hh5": 2.1, "hh10": 5.7, "pop10": -8.4, "old": 22.9, "kid": 21.3, "agri": 30.4, "fishP": 0.1, "mfg": 19.7, "own": 89.2, "apt": 8.2, "farmR": 19.4, "crop": "露地野菜41 / 花き21 / 施設野菜14", "fishN": null, "shared": ""}, "巴江": {"type": "市街地型（世帯増加）", "why": "農家数÷世帯1.1%・1世帯2.23人・世帯10年+15.6%・共同住宅34%", "hh": 1972.0, "pop": 4406.0, "per": 2.23, "hh5": 6.7, "hh10": 15.6, "pop10": 5.0, "old": 25.7, "kid": 14.5, "agri": 5.7, "fishP": 0.2, "mfg": 29.3, "own": 58.0, "apt": 33.7, "farmR": 1.1, "crop": "果樹2 / 露地野菜1 / 養鶏1", "fishN": null, "shared": "田原町"}, "中部": {"type": "市街地型", "why": "農家数÷世帯0.5%・1世帯2.25人・世帯10年-2.9%・共同住宅34%", "hh": 972.0, "pop": 2189.0, "per": 2.25, "hh5": 2.0, "hh10": -2.9, "pop10": -12.8, "old": 25.7, "kid": 14.5, "agri": 5.7, "fishP": 0.2, "mfg": 29.3, "own": 58.0, "apt": 33.7, "farmR": 0.5, "crop": "", "fishN": null, "shared": "田原町"}, "加治": {"type": "市街地型（世帯増加）", "why": "農家数÷世帯4.9%・1世帯2.31人・世帯10年+12.2%・共同住宅45%", "hh": 1455.0, "pop": 3366.0, "per": 2.31, "hh5": 3.5, "hh10": 12.2, "pop10": -1.6, "old": 24.7, "kid": 13.5, "agri": 8.8, "fishP": 0.2, "mfg": 22.8, "own": 51.7, "apt": 44.7, "farmR": 4.9, "crop": "露地野菜20 / 果樹11 / 花き8", "fishN": null, "shared": ""}, "衣笠": {"type": "寮・社宅型", "why": "住基の男性比率66%・1世帯1.62人（東滝頭の単身男性寮が影響）", "hh": 1741.0, "pop": 2815.0, "per": 1.62, "hh5": 64.9, "hh10": 57.7, "pop10": 17.5, "old": 25.7, "kid": 14.5, "agri": 5.7, "fishP": 0.2, "mfg": 29.3, "own": 58.0, "apt": 33.7, "farmR": 2.7, "crop": "露地野菜6 / 果樹5 / 稲作3", "fishN": null, "shared": "田原町"}, "神戸": {"type": "市街地型（世帯増加）", "why": "農家数÷世帯0.8%・1世帯2.06人・世帯10年+11.8%・共同住宅35%", "hh": 1649.0, "pop": 3397.0, "per": 2.06, "hh5": 7.9, "hh10": 11.8, "pop10": -6.6, "old": 26.6, "kid": 12.2, "agri": 17.7, "fishP": 0.3, "mfg": 23.6, "own": 61.6, "apt": 35.1, "farmR": 0.8, "crop": "露地野菜10 / 施設野菜1", "fishN": 0.0, "shared": "神戸町ほか5町"}, "神戸第2": {"type": "農業兼業型（露地野菜）", "why": "農業就業者18%・農家数÷世帯22%・製造業24%", "hh": 952.0, "pop": 2517.0, "per": 2.64, "hh5": 0.7, "hh10": 2.6, "pop10": -12.9, "old": 26.6, "kid": 12.2, "agri": 17.7, "fishP": 0.3, "mfg": 23.6, "own": 61.6, "apt": 35.1, "farmR": 22.2, "crop": "露地野菜110 / 花き25 / 施設野菜24", "fishN": 0.0, "shared": "神戸町ほか5町"}, "大草": {"type": "農業兼業型（露地野菜）", "why": "農業就業者28%・農家数÷世帯17%・製造業18%｜年少人口多め（16%）", "hh": 406.0, "pop": 1145.0, "per": 2.82, "hh5": 3.6, "hh10": 7.4, "pop10": -10.8, "old": 31.5, "kid": 16.3, "agri": 28.0, "fishP": 0.3, "mfg": 18.4, "own": 95.1, "apt": 3.3, "farmR": 16.6, "crop": "露地野菜38 / 花き9 / 施設野菜7", "fishN": null, "shared": ""}, "野田": {"type": "農業兼業型（露地野菜）", "why": "農業就業者27%・農家数÷世帯21%・製造業17%", "hh": 681.0, "pop": 1788.0, "per": 2.63, "hh5": 3.8, "hh10": 6.6, "pop10": -16.9, "old": 32.4, "kid": 9.9, "agri": 27.5, "fishP": 0.0, "mfg": 16.8, "own": 91.1, "apt": 4.0, "farmR": 21.2, "crop": "露地野菜41 / 花き19 / 稲作18", "fishN": null, "shared": "芦町・ほると台・野田町・仁崎町"}, "野田第2": {"type": "農業型（露地野菜中心）", "why": "農業就業者27%（市28%）・農家数÷世帯33%・販売1位は露地野菜・花き", "hh": 311.0, "pop": 830.0, "per": 2.67, "hh5": 5.1, "hh10": 5.4, "pop10": -19.7, "old": 32.4, "kid": 9.9, "agri": 27.5, "fishP": 0.0, "mfg": 16.8, "own": 91.1, "apt": 4.0, "farmR": 32.7, "crop": "露地野菜21 / 花き16 / 稲作5", "fishN": null, "shared": "芦町・ほると台・野田町・仁崎町"}, "六連": {"type": "農業型（露地野菜中心）", "why": "農業就業者42%（市28%）・農家数÷世帯23%・販売1位は露地野菜・施設野菜｜高齢化（65歳以上38%）", "hh": 558.0, "pop": 1400.0, "per": 2.51, "hh5": -6.5, "hh10": -1.8, "pop10": -17.4, "old": 38.3, "kid": 9.5, "agri": 41.5, "fishP": 0.1, "mfg": 18.6, "own": 93.1, "apt": 2.7, "farmR": 23.3, "crop": "露地野菜104 / 施設野菜21 / 工芸作物2", "fishN": 0.0, "shared": ""}, "高松": {"type": "農業型（花き中心）", "why": "農業就業者51%（市28%）・農家数÷世帯32%・販売1位は花き・露地野菜", "hh": 478.0, "pop": 1321.0, "per": 2.76, "hh5": 2.1, "hh10": 2.4, "pop10": -14.3, "old": 32.4, "kid": 12.6, "agri": 50.6, "fishP": 1.5, "mfg": 9.7, "own": 83.5, "apt": 6.6, "farmR": 32.1, "crop": "花き98 / 露地野菜16 / 施設野菜11", "fishN": null, "shared": ""}, "赤羽根": {"type": "農業型（花き中心）", "why": "農業就業者44%（市28%）・農家数÷世帯25%・販売1位は花き・施設野菜", "hh": 859.0, "pop": 2173.0, "per": 2.53, "hh5": 6.4, "hh10": 7.6, "pop10": -9.4, "old": 29.0, "kid": 14.6, "agri": 43.9, "fishP": 0.9, "mfg": 10.4, "own": 83.0, "apt": 9.2, "farmR": 25.0, "crop": "花き73 / 施設野菜34 / 露地野菜19", "fishN": 53.0, "shared": ""}, "若戸": {"type": "農業型（花き中心）", "why": "農業就業者54%（市28%）・農家数÷世帯41%・販売1位は花き・施設野菜｜高齢化（65歳以上36%）", "hh": 556.0, "pop": 1518.0, "per": 2.73, "hh5": 9.9, "hh10": 8.6, "pop10": -14.6, "old": 35.8, "kid": 11.2, "agri": 54.2, "fishP": 0.8, "mfg": 7.6, "own": 91.1, "apt": 0.2, "farmR": 41.4, "crop": "花き141 / 施設野菜18 / 露地野菜8", "fishN": null, "shared": ""}, "泉": {"type": "農業型（花き中心）", "why": "農業就業者45%（市28%）・農家数÷世帯26%・販売1位は花き・露地野菜｜漁業併存（就業者2.8%）・高齢化（65歳以上36%）", "hh": 1265.0, "pop": 3051.0, "per": 2.41, "hh5": 6.4, "hh10": 3.4, "pop10": -16.9, "old": 36.1, "kid": 10.0, "agri": 44.8, "fishP": 2.8, "mfg": 9.5, "own": 89.5, "apt": 3.8, "farmR": 26.0, "crop": "花き157 / 露地野菜66 / 酪農22", "fishN": 73.0, "shared": ""}, "清田": {"type": "農業兼業型（花き）", "why": "農業就業者34%・農家数÷世帯24%・製造業11%｜漁業併存（就業者3.0%）・高齢化（65歳以上35%）", "hh": 745.0, "pop": 1930.0, "per": 2.59, "hh5": 0.7, "hh10": 1.5, "pop10": -13.7, "old": 35.3, "kid": 11.6, "agri": 34.3, "fishP": 3.0, "mfg": 11.0, "own": 81.5, "apt": 16.6, "farmR": 23.5, "crop": "花き70 / 露地野菜60 / 施設野菜12", "fishN": 115.0, "shared": ""}, "福江": {"type": "農業兼業型（花き）", "why": "農業就業者29%・農家数÷世帯9%・製造業8%｜漁業併存（就業者4.0%）", "hh": 857.0, "pop": 2225.0, "per": 2.6, "hh5": 0.0, "hh10": 0.2, "pop10": -18.0, "old": 33.4, "kid": 10.3, "agri": 29.1, "fishP": 4.0, "mfg": 8.4, "own": 79.3, "apt": 12.8, "farmR": 8.6, "crop": "花き35 / 露地野菜7 / 施設野菜7", "fishN": 84.0, "shared": ""}, "保美": {"type": "農業兼業型（花き）", "why": "農業就業者32%・農家数÷世帯14%・製造業11%｜高齢化（65歳以上35%）", "hh": 505.0, "pop": 1150.0, "per": 2.28, "hh5": -7.2, "hh10": -9.3, "pop10": -21.3, "old": 35.2, "kid": 12.3, "agri": 31.8, "fishP": 1.6, "mfg": 11.4, "own": 62.9, "apt": 33.4, "farmR": 13.8, "crop": "花き22 / 露地野菜21 / 施設野菜8", "fishN": null, "shared": ""}, "中山": {"type": "農業型（露地野菜中心）", "why": "農業就業者52%（市28%）・農家数÷世帯39%・販売1位は露地野菜・花き｜漁業併存（就業者2.7%）", "hh": 660.0, "pop": 1979.0, "per": 3.0, "hh5": -2.2, "hh10": 0.5, "pop10": -18.0, "old": 31.5, "kid": 12.1, "agri": 52.1, "fishP": 2.7, "mfg": 5.6, "own": 89.2, "apt": 1.0, "farmR": 38.8, "crop": "露地野菜149 / 花き43 / 施設野菜28", "fishN": 81.0, "shared": ""}, "小中山": {"type": "漁業型（農業併存）", "why": "漁業就業者10.0%（市1.1%）・漁業経営体79｜高齢化（65歳以上40%）", "hh": 701.0, "pop": 1666.0, "per": 2.38, "hh5": -2.8, "hh10": -3.8, "pop10": -23.7, "old": 40.4, "kid": 9.2, "agri": 40.4, "fishP": 10.0, "mfg": 5.7, "own": 95.7, "apt": 0.2, "farmR": 23.1, "crop": "露地野菜66 / 花き41 / 施設野菜39", "fishN": 161.0, "shared": ""}, "亀山": {"type": "農業型（露地野菜中心）", "why": "農業就業者62%（市28%）・農家数÷世帯22%・販売1位は露地野菜・施設野菜｜高齢化（65歳以上36%）", "hh": 332.0, "pop": 941.0, "per": 2.83, "hh5": 0.6, "hh10": -2.9, "pop10": -18.3, "old": 36.0, "kid": 11.0, "agri": 61.6, "fishP": 1.2, "mfg": 4.9, "own": 92.7, "apt": 0.0, "farmR": 21.6, "crop": "露地野菜59 / 施設野菜10 / 花き3", "fishN": null, "shared": ""}, "伊良湖": {"type": "農業型（施設野菜中心）", "why": "農業就業者54%（市28%）・農家数÷世帯37%・販売1位は施設野菜・花き", "hh": 263.0, "pop": 636.0, "per": 2.42, "hh5": -1.5, "hh10": 1.2, "pop10": -23.7, "old": 34.3, "kid": 9.4, "agri": 54.2, "fishP": 0.0, "mfg": 3.6, "own": 74.4, "apt": 3.2, "farmR": 37.2, "crop": "施設野菜53 / 花き23 / 露地野菜9", "fishN": 43.0, "shared": "伊良湖岬漁業地区"}, "堀切": {"type": "農業型（花き中心）", "why": "農業就業者58%（市28%）・農家数÷世帯43%・販売1位は花き・露地野菜｜高齢化（65歳以上39%）", "hh": 539.0, "pop": 1468.0, "per": 2.72, "hh5": -1.5, "hh10": -5.9, "pop10": -24.2, "old": 38.6, "kid": 8.5, "agri": 58.0, "fishP": 0.3, "mfg": 4.6, "own": 95.6, "apt": 0.0, "farmR": 42.6, "crop": "花き136 / 露地野菜25 / 施設野菜19", "fishN": 43.0, "shared": "伊良湖岬漁業地区"}, "和地": {"type": "農業型（施設野菜中心）", "why": "農業就業者67%（市28%）・農家数÷世帯45%・販売1位は施設野菜・花き｜高齢化（65歳以上36%）", "hh": 366.0, "pop": 1000.0, "per": 2.73, "hh5": 2.8, "hh10": 2.2, "pop10": -20.3, "old": 35.8, "kid": 8.8, "agri": 66.5, "fishP": 0.1, "mfg": 4.4, "own": 86.4, "apt": 0.0, "farmR": 45.5, "crop": "施設野菜82 / 花き67 / その他作物1", "fishN": 43.0, "shared": "伊良湖岬漁業地区"}};
+const TGROUPS = [
+  ['農業型', '#2b8a3e', t => t.startsWith('農業型')],
+  ['漁業型', '#0b7285', t => t.startsWith('漁業型')],
+  ['農業兼業型', '#94d82d', t => t.startsWith('農業兼業')],
+  ['住宅地型（新興）', '#fab005', t => t.startsWith('住宅地型')],
+  ['工業・社宅型', '#f76707', t => /工業|寮|社宅/.test(t)],
+  ['市街地型（世帯増加）', '#cc5de8', t => t.startsWith('市街地型（世帯増加')],
+  ['市街地型', '#862e9c', t => t.startsWith('市街地型')],
+];
+const tgroup = t => TGROUPS.findIndex(g => g[2](t || ''));
+const IND = {
+  type: { name: '特徴タイプ' },
+  agri: { name: '農業で働く人の割合', unit: '%', hue: 130 },
+  mfg: { name: '製造業で働く人の割合', unit: '%', hue: 25 },
+  fishP: { name: '漁業で働く人の割合', unit: '%', hue: 200 },
+  old: { name: '65歳以上の割合', unit: '%', hue: 0 },
+  kid: { name: '15歳未満の割合', unit: '%', hue: 330 },
+  hh10: { name: '世帯の増減（10年）', unit: '%', div: true },
+  pop10: { name: '人口の増減（10年）', unit: '%', div: true },
+  apt: { name: 'アパート・マンション（共同住宅）の割合', unit: '%', hue: 275 },
+  own: { name: '持ち家の割合', unit: '%', hue: 40 },
+  per: { name: '1世帯あたりの人数', unit: '人', hue: 170 },
+  farmR: { name: '農家の割合（農家数÷世帯数）', unit: '%', hue: 100 },
+};
+let ind = 'type';
+const rv = (i, k) => { const r = RG[D[i].n]; return r ? r[k] : null; };
+const fmtI = (k, x) => x == null ? '—' : (IND[k].div && x > 0 ? '+' : '') + (IND[k].unit === '人' ? x.toFixed(2) + '人' : x.toFixed(1) + '%');
+function regionColor(i) {
+  if (ind === 'type') { const g = tgroup(rv(i, 'type')); return g < 0 ? '#ccc' : TGROUPS[g][1]; }
+  const x = rv(i, ind); if (x == null) return '#e9ecef';
+  const xs = D.map((d, j) => rv(j, ind)).filter(v => v != null);
+  if (IND[ind].div) { const m = Math.max(...xs.map(Math.abs)) || 1, t = Math.max(-1, Math.min(1, x / Math.min(m, 25)));
+    return t >= 0 ? `hsl(5,75%,${Math.round(92 - t * 50)}%)` : `hsl(215,70%,${Math.round(92 + t * 50)}%)`; }
+  const lo = Math.min(...xs), hi = Math.max(...xs), t = (x - lo) / (hi - lo || 1);
+  return `hsl(${IND[ind].hue},65%,${Math.round(90 - t * 55)}%)`;
+}
+function regionHtml(i) {
+  const r = RG[D[i].n]; if (!r) return '';
+  const g = tgroup(r.type), sh = r.shared ? (r.shared.includes('漁業') ? `漁業の数字は${r.shared}（3投票区）で共通` : `国勢調査の数字は「${r.shared}」の合計で、ほかの投票区と共通`) : '';
+  return `<div class="jb"><b>地域の特徴</b> <span class="tag" style="background:${g < 0 ? '#999' : TGROUPS[g][1]}">${esc(r.type)}</span>
+  <div style="font-size:12px;color:#555;margin:3px 0">${esc(r.why)}</div>
+  <table><tr><td>世帯・人口</td><td>${r.hh.toLocaleString()}世帯・${r.pop.toLocaleString()}人（1世帯${r.per.toFixed(2)}人）</td></tr>
+  <tr><td>10年の増減</td><td>世帯 ${fmtI('hh10', r.hh10)}／人口 ${fmtI('pop10', r.pop10)}</td></tr>
+  <tr><td>働く人</td><td>農業 ${fmtI('agri', r.agri)}・製造業 ${fmtI('mfg', r.mfg)}・漁業 ${fmtI('fishP', r.fishP)}</td></tr>
+  <tr><td>年齢</td><td>65歳以上 ${fmtI('old', r.old)}・15歳未満 ${fmtI('kid', r.kid)}</td></tr>
+  <tr><td>住まい</td><td>持ち家 ${fmtI('own', r.own)}・共同住宅 ${fmtI('apt', r.apt)}</td></tr>
+  ${r.crop ? `<tr><td>農産物</td><td>${esc(r.crop)}</td></tr>` : ''}</table>
+  ${sh ? `<div class="note">※${esc(sh)}</div>` : ''}</div>`;
+}
 
 // 現職18人（市議会ホームページ R8.8.1現在の議員名簿の住所町名より）
 const MEMBERS0 = [
@@ -238,6 +290,7 @@ function pieSvg(sh, size) {
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function style(i, on) {
+  if (mode === 'region') return { dashArray: null, color: on ? '#222' : '#fff', weight: on ? 3 : 1, opacity: 1, fillColor: regionColor(i), fillOpacity: .7 };
   if (mode === 'power') return isOasis(i)
     ? { color: on ? '#222' : '#0ca678', weight: 3, dashArray: on ? null : '6 4', opacity: 1, fillColor: powerColor(i), fillOpacity: .6 }
     : { color: on ? '#222' : '#fff', weight: on ? 3 : 1, dashArray: null, opacity: 1, fillColor: powerColor(i), fillOpacity: .6 };
@@ -262,7 +315,7 @@ function popHtml(d) {
 }
 D.forEach((d, i) => {
   const lyr = L.polygon(d.polys, style(i, false)).addTo(all);
-  lyr.bindPopup(() => popHtml(d) + jibanHtml(i) + '</div>', { maxWidth: 290, autoPanPaddingTopLeft: L.point(10, 120), autoPanPaddingBottomRight: L.point(10, 20) });
+  lyr.bindPopup(() => popHtml(d) + (mode === 'region' ? regionHtml(i) + jibanHtml(i) : jibanHtml(i) + regionHtml(i)) + '</div>', { maxWidth: 290, autoPanPaddingTopLeft: L.point(10, 120), autoPanPaddingBottomRight: L.point(10, 20) });
   lyr.on('click', () => select(i));
   layers.push(lyr);
   d.lbl = L.marker(d.c, { icon: L.divIcon({ className: '', html: '', iconSize: [0, 0] }), interactive: false })
@@ -308,12 +361,13 @@ function renderList() {
   if (mode === 'power') return renderPower();
   const m = MODES[mode];
   let order = D.map((d, i) => i);
-  if (mode === 'jiban') order.sort((a, b) => (J[D[a].n] || []).length - (J[D[b].n] || []).length);
+  if (mode === 'region') order.sort((a, b) => ind === 'type' ? tgroup(rv(a, 'type')) - tgroup(rv(b, 'type')) : (rv(b, ind) ?? -999) - (rv(a, ind) ?? -999));
+  else if (mode === 'jiban') order.sort((a, b) => (J[D[a].n] || []).length - (J[D[b].n] || []).length);
   else if (m.key) order.sort((a, b) => (D[b].v ? D[b].v[m.key] : -1) - (D[a].v ? D[a].v[m.key] : -1));
-  document.getElementById('ptitle').textContent = mode === 'jiban' ? '地盤（空白の投票区が上）' : m.key ? m.name + 'の順' : '投票区一覧（27）';
+  document.getElementById('ptitle').textContent = mode === 'region' ? (ind === 'type' ? '特徴タイプ別（農村→市街地）' : IND[ind].name + 'の順') : mode === 'jiban' ? '地盤（空白の投票区が上）' : m.key ? m.name + 'の順' : '投票区一覧（27）';
   list.innerHTML = order.map((i, r) => { const d = D[i];
-    const sw = mode === 'jiban' ? jibanColor(i) : m.key ? heat(i) : col(i);
-    const right = mode === 'jiban' ? ((J[d.n] || []).map(e => e.who).join('・') || '空白') : m.key ? (d.v ? m.fmt(d.v[m.key]) : '—') : d.place;
+    const sw = mode === 'region' ? regionColor(i) : mode === 'jiban' ? jibanColor(i) : m.key ? heat(i) : col(i);
+    const right = mode === 'region' ? (ind === 'type' ? esc(rv(i, 'type') || '') : fmtI(ind, rv(i, ind))) : mode === 'jiban' ? ((J[d.n] || []).map(e => e.who).join('・') || '空白') : m.key ? (d.v ? m.fmt(d.v[m.key]) : '—') : d.place;
     return `<div class="row" data-i="${i}">${m.key ? `<small style="width:22px;text-align:right">${r + 1}</small>` : ''}<i class="sw" style="background:${sw}"></i><span>${d.n}</span><small>${right}</small></div>`; }).join('');
 }
 function drawPies() {
@@ -333,12 +387,22 @@ function setMode(m) {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   layers.forEach((l, i) => l.setStyle(style(i, i === sel)));
   const M = MODES[m];
-  D.forEach((d, i) => d.lbl.setTooltipContent(m === 'power' ? (() => { const t = topOf(i); return `${d.n}<br>${t.kind === 'empty' ? '（空白）' : t.kind === 'clash' ? '競合：' + t.who.join('・') : t.who[0]}`; })() : m === 'jiban' ? `${d.n}<br>${(J[d.n] || []).map(e => e.who).join('・') || '（空白）'}` : M.key && d.v ? `${d.n}<br>${M.fmt(d.v[M.key])}` : d.n));
+  D.forEach((d, i) => d.lbl.setTooltipContent(m === 'region' ? `${d.n}<br>${ind === 'type' ? (tgroup(rv(i, 'type')) < 0 ? '' : TGROUPS[tgroup(rv(i, 'type'))][0]) : fmtI(ind, rv(i, ind))}` : m === 'power' ? (() => { const t = topOf(i); return `${d.n}<br>${t.kind === 'empty' ? '（空白）' : t.kind === 'clash' ? '競合：' + t.who.join('・') : t.who[0]}`; })() : m === 'jiban' ? `${d.n}<br>${(J[d.n] || []).map(e => e.who).join('・') || '（空白）'}` : M.key && d.v ? `${d.n}<br>${M.fmt(d.v[M.key])}` : d.n));
   const lg = document.getElementById('legend');
   if (M.key) {
     const [lo, hi] = range(M.key);
     lg.innerHTML = `<b class="lh">${M.name}</b><div class="bar" style="background:linear-gradient(90deg,hsl(${M.hue},70%,88%),hsl(${M.hue},70%,33%))"></div><div class="ends"><span>${M.fmt(lo)}</span><span>${M.fmt(hi)}</span></div><div style="color:#777;margin-top:2px">${M.hint}</div>`;
     lg.style.display = 'block';
+  } else if (m === 'region') {
+    const xs = D.map((d, j) => rv(j, ind)).filter(v => v != null);
+    lg.innerHTML = `<b class="lh">地域の特徴</b>
+      <select id="indSel">${Object.entries(IND).map(([k, v]) => `<option value="${k}" ${k === ind ? 'selected' : ''}>${v.name}</option>`).join('')}</select>
+      ${ind === 'type' ? TGROUPS.map(g => `<div class="lrow"><i class="sw" style="background:${g[1]}"></i>${g[0]}（${D.filter((d, j) => tgroup(rv(j, 'type')) === TGROUPS.indexOf(g)).length}）</div>`).join('') + '<div style="color:#777;margin-top:3px">上から農村 → 市街地の順</div>'
+      : IND[ind].div ? `<div class="bar" style="background:linear-gradient(90deg,hsl(215,70%,42%),hsl(215,70%,92%),hsl(5,75%,92%),hsl(5,75%,42%))"></div><div class="ends"><span>減少</span><span>0</span><span>増加</span></div>`
+      : `<div class="bar" style="background:linear-gradient(90deg,hsl(${IND[ind].hue},65%,90%),hsl(${IND[ind].hue},65%,35%))"></div><div class="ends"><span>${fmtI(ind, Math.min(...xs))}</span><span>${fmtI(ind, Math.max(...xs))}</span></div>`}
+      <div style="color:#999;margin-top:4px">出典：国勢調査2020・住基2026年10月末・農林業センサス2020・漁業センサス2018（選挙対策データのシートより）</div>`;
+    lg.style.display = 'block';
+    document.getElementById('indSel').onchange = e => { ind = e.target.value; setMode('region'); };
   } else if (m === 'power') {
     const st = powerStats().filter(x => x.top > 0);
     lg.innerHTML = `<b class="lh">勢力分布</b><div style="color:#777">各投票区で一番強い人の色</div>
