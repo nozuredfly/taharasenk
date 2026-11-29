@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="投票区マップ">
 <meta name="theme-color" content="#2b4c7e">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -42,10 +43,16 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 .pop td{padding:2px 8px 2px 0;vertical-align:top}
 .pop td:first-child{color:#888;white-space:nowrap}
 .pop .note{color:#999;font-size:11px;margin-top:6px}
-#modes{position:absolute;top:calc(env(safe-area-inset-top) + 58px);left:8px;z-index:999;display:flex;background:#fff;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.2);overflow:hidden}
-#modes button{border:none;background:#fff;font-size:13px;padding:8px 6px;color:#333}
+#modes{position:absolute;top:calc(env(safe-area-inset-top) + 58px);left:8px;z-index:999;display:flex;background:#fff;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.2);overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:calc(100vw - 62px)}
+#modes button{border:none;background:#fff;font-size:13px;padding:8px 5px;color:#333;flex:0 0 auto}
 #modes button.on{background:#2b4c7e;color:#fff;font-weight:bold}
-#legend{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 100px);z-index:998;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:none;max-width:60vw;max-height:52vh;overflow:auto}
+#toggles{position:absolute;top:calc(env(safe-area-inset-top) + 100px);left:8px;z-index:999;display:flex;gap:6px;max-width:calc(100% - 16px)}
+.chip{border:2px solid transparent;background:#fff;color:#333;font-size:13px;font-weight:bold;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+#focusBtn.on{background:#37b24d;color:#fff;border-color:#2b8a3e}
+#houseBtn.on{background:#ff6b6b;color:#fff;border-color:#e03131}
+#legend{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 144px);z-index:998;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:none;max-width:min(78vw,280px);max-height:46vh;overflow:auto}
+.fbadge{display:inline-block;min-width:18px;height:18px;padding:0 4px;line-height:14px;border-radius:9px;border:2px solid;font-size:11px;font-weight:bold;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);vertical-align:top}
+.hpin{width:26px;height:26px;border-radius:50%;background:#ff6b6b;color:#fff;border:2px solid #fff;font-weight:bold;font-size:13px;line-height:22px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #legend.mini>*:not(.lh){display:none}
 #legend .lh{cursor:pointer;display:block}
 #legend .lh:after{content:' ▾';color:#999}
@@ -89,7 +96,8 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
   <button class="btn" id="listBtn">一覧</button>
 </div>
 <div id="sug"></div>
-<div id="modes"><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button><button data-m="region">地域</button></div>
+<div id="modes"><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button><button data-m="region">地域</button><button data-m="focus">重点</button></div>
+<div id="toggles"><button type="button" class="chip" id="focusBtn" aria-pressed="false">重点マーク</button><button type="button" class="chip" id="houseBtn" aria-pressed="false">市営住宅</button></div>
 <div id="legend"></div>
 <div id="modal"><div id="mbox"></div></div>
 <div id="fab">
@@ -114,6 +122,7 @@ const MODES = {
   jiban: { name: '地盤（入力した情報）' },
   power: { name: '勢力分布' },
   region: { name: '地域の特徴' },
+  focus: { name: '重点地区（推計）' },
   early: { name: '期日前投票の割合（2023）', key: 'earlyR', unit: '%', hue: 275, fmt: x => x.toFixed(1) + '%', hint: '投票した人のうち期日前の割合。濃いほど高い' },
 };
 let mode = 'area';
@@ -169,6 +178,51 @@ function regionHtml(i) {
   ${sh ? `<div class="note">※${esc(sh)}</div>` : ''}</div>`;
 }
 
+// 重点地区。投票区名は既存データと一致。
+// 農業・漁業＝燃料費の影響が大きい地区。農業型・漁業型は濃い色、兼業型は薄い色。
+// 泉・清田・福江・中山は農業（または兼業）に加え漁業も目立つ。
+// 子育て・教育は中流・世帯増加の候補（東部・巴江・加治・神戸）。
+// 出典の目安：国勢調査2020・農林業センサス2020・漁業センサス2018・住民基本台帳（ルールベースの推計）。
+const FOCUS_KIND = {
+  agri: { name: '農業型', short: '農', fill: '#2b8a3e', ink: '#fff', edge: '#1b6b2a', label: '農業型（燃料費の影響大）' },
+  mix: { name: '農業兼業型', short: '兼', fill: '#c0eb75', ink: '#3b5c0a', edge: '#5c940d', label: '農業兼業型（燃料費の影響・軽め）' },
+  fish: { name: '漁業型', short: '漁', fill: '#228be6', ink: '#fff', edge: '#1864ab', label: '漁業型（燃料費の影響大）' },
+  edu: { name: '子育て・教育', short: '育', fill: '#ffe066', ink: '#7a4e00', edge: '#f59f00', label: '子育て・教育世帯（候補）' },
+};
+const FORDER = { agri: 0, fish: 1, mix: 2, edu: 3 };
+const FOCUS = {
+  '高松': { k: 'agri' }, '赤羽根': { k: 'agri' }, '若戸': { k: 'agri' }, '泉': { k: 'agri', fish: true },
+  '堀切': { k: 'agri' }, '野田第2': { k: 'agri' }, '六連': { k: 'agri' }, '中山': { k: 'agri', fish: true },
+  '亀山': { k: 'agri' }, '伊良湖': { k: 'agri' }, '和地': { k: 'agri' },
+  '大久保': { k: 'mix' }, '神戸第2': { k: 'mix' }, '大草': { k: 'mix' }, '野田': { k: 'mix' },
+  '清田': { k: 'mix', fish: true }, '福江': { k: 'mix', fish: true }, '保美': { k: 'mix' },
+  '小中山': { k: 'fish' },
+  '東部': { k: 'edu' }, '巴江': { k: 'edu' }, '加治': { k: 'edu' }, '神戸': { k: 'edu' },
+};
+const focusOf = i => FOCUS[D[i].n] || null;
+function focusShort(i) {
+  const f = focusOf(i); if (!f) return '（重点地区ではない）';
+  return FOCUS_KIND[f.k].name + (f.fish ? '・漁業も目立つ' : '') + (f.k === 'edu' ? '・候補' : '');
+}
+function focusTip(i) {
+  const f = focusOf(i); if (!f) return '';
+  return FOCUS_KIND[f.k].short + (f.fish ? '・漁' : '') + (f.k === 'edu' ? '・候補' : '');
+}
+function focusBadgeHtml(f) {
+  const k = FOCUS_KIND[f.k];
+  const main = `<span class="fbadge" style="background:${k.fill};color:${k.ink};border-color:${k.edge}">${k.short}</span>`;
+  const fish = f.fish ? `<span class="fbadge" style="background:#4dabf7;color:#fff;border-color:#1864ab;margin-left:2px">漁</span>` : '';
+  return main + fish;
+}
+function focusHtml(i) {
+  const f = focusOf(i); if (!f) return '';
+  const k = FOCUS_KIND[f.k];
+  return `<div class="jb"><b>重点地区</b> <span class="tag" style="background:${k.edge}">${esc(k.label)}</span>
+  ${f.fish ? '<div style="font-size:12px;margin-top:3px">漁業も目立つ地区です（燃料費の影響は農業に加え漁業もあります）。</div>' : ''}
+  ${f.k === 'edu' ? '<div style="font-size:12px;margin-top:3px">子育て・教育世帯が多い候補地区です（新興住宅地・市街地で世帯が増加）。</div>' : ''}
+  <div class="note">国勢調査2020・農林業センサス2020・漁業センサス2018・住民基本台帳による推計（目安）です。</div></div>`;
+}
+
 // 現職18人（市議会ホームページ R8.8.1現在の議員名簿の住所町名より）
 const MEMBERS0 = [
   ['小川金一','神戸町','自民田原市議団'],['内藤浩','福江町','田原自民クラブ'],['村上誠','豊島町','田原自民クラブ'],
@@ -199,7 +253,11 @@ function saveJ() { try { localStorage.setItem(KEY, JSON.stringify({ j: J, people
 loadJ();
 let focusWho = '';
 let showPies = true;
+let showFocusMarks = false;
+let showHousing = false;
 const pies = L.layerGroup();
+const focusMarks = L.layerGroup();
+const housing = L.layerGroup();
 
 // 色：隣どうしが似ないよう色相をずらす
 const col = i => `hsl(${Math.round((i * 137.508) % 360)},65%,55%)`;
@@ -290,6 +348,12 @@ function pieSvg(sh, size) {
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function style(i, on) {
+  if (mode === 'focus') {
+    const f = focusOf(i);
+    if (!f) return { dashArray: null, color: on ? '#222' : '#fff', weight: on ? 3 : 1, opacity: 1, fillColor: '#f1f3f5', fillOpacity: .55 };
+    const k = FOCUS_KIND[f.k];
+    return { dashArray: on || f.k !== 'edu' ? null : '7 5', color: on ? '#222' : k.edge, weight: on ? 3 : 2.2, opacity: 1, fillColor: k.fill, fillOpacity: f.k === 'mix' ? .78 : .72 };
+  }
   if (mode === 'region') return { dashArray: null, color: on ? '#222' : '#fff', weight: on ? 3 : 1, opacity: 1, fillColor: regionColor(i), fillOpacity: .7 };
   if (mode === 'power') return isOasis(i)
     ? { color: on ? '#222' : '#0ca678', weight: 3, dashArray: on ? null : '6 4', opacity: 1, fillColor: powerColor(i), fillOpacity: .6 }
@@ -315,13 +379,13 @@ function popHtml(d) {
 }
 D.forEach((d, i) => {
   const lyr = L.polygon(d.polys, style(i, false)).addTo(all);
-  lyr.bindPopup(() => popHtml(d) + (mode === 'region' ? regionHtml(i) + jibanHtml(i) : jibanHtml(i) + regionHtml(i)) + '</div>', { maxWidth: 290, autoPanPaddingTopLeft: L.point(10, 120), autoPanPaddingBottomRight: L.point(10, 20) });
+  lyr.bindPopup(() => popHtml(d) + (mode === 'focus' ? focusHtml(i) : '') + (mode === 'region' ? regionHtml(i) + jibanHtml(i) : jibanHtml(i) + regionHtml(i)) + (mode !== 'focus' && showFocusMarks ? focusHtml(i) : '') + '</div>', { maxWidth: 290, autoPanPaddingTopLeft: L.point(10, 120), autoPanPaddingBottomRight: L.point(10, 20) });
   lyr.on('click', () => select(i));
   layers.push(lyr);
   d.lbl = L.marker(d.c, { icon: L.divIcon({ className: '', html: '', iconSize: [0, 0] }), interactive: false })
     .bindTooltip(d.n, { permanent: true, direction: 'center', className: 'dl' }).addTo(labels);
 });
-L.control.layers(bases, { '投票区の色分け': all }, { position: 'topright', collapsed: true }).addTo(map);
+L.control.layers(bases, { '投票区の色分け': all, '市営住宅': housing }, { position: 'topright', collapsed: true }).addTo(map);
 map.fitBounds(all.getBounds(), { padding: [4, 4] });
 const showLabels = () => { const on = map.getZoom() >= 11.75; if (on && !map.hasLayer(labels)) labels.addTo(map); if (!on && map.hasLayer(labels)) labels.remove(); };
 map.on('zoomend', showLabels); showLabels();
@@ -362,12 +426,14 @@ function renderList() {
   const m = MODES[mode];
   let order = D.map((d, i) => i);
   if (mode === 'region') order.sort((a, b) => ind === 'type' ? tgroup(rv(a, 'type')) - tgroup(rv(b, 'type')) : (rv(b, ind) ?? -999) - (rv(a, ind) ?? -999));
+  else if (mode === 'focus') order.sort((a, b) => (FORDER[(focusOf(a) || {}).k] ?? 9) - (FORDER[(focusOf(b) || {}).k] ?? 9) || a - b);
   else if (mode === 'jiban') order.sort((a, b) => (J[D[a].n] || []).length - (J[D[b].n] || []).length);
   else if (m.key) order.sort((a, b) => (D[b].v ? D[b].v[m.key] : -1) - (D[a].v ? D[a].v[m.key] : -1));
-  document.getElementById('ptitle').textContent = mode === 'region' ? (ind === 'type' ? '特徴タイプ別（農村→市街地）' : IND[ind].name + 'の順') : mode === 'jiban' ? '地盤（空白の投票区が上）' : m.key ? m.name + 'の順' : '投票区一覧（27）';
+  document.getElementById('ptitle').textContent = mode === 'focus' ? '重点地区（推計）' : mode === 'region' ? (ind === 'type' ? '特徴タイプ別（農村→市街地）' : IND[ind].name + 'の順') : mode === 'jiban' ? '地盤（空白の投票区が上）' : m.key ? m.name + 'の順' : '投票区一覧（27）';
   list.innerHTML = order.map((i, r) => { const d = D[i];
-    const sw = mode === 'region' ? regionColor(i) : mode === 'jiban' ? jibanColor(i) : m.key ? heat(i) : col(i);
-    const right = mode === 'region' ? (ind === 'type' ? esc(rv(i, 'type') || '') : fmtI(ind, rv(i, ind))) : mode === 'jiban' ? ((J[d.n] || []).map(e => e.who).join('・') || '空白') : m.key ? (d.v ? m.fmt(d.v[m.key]) : '—') : d.place;
+    const f = focusOf(i);
+    const sw = mode === 'focus' ? (f ? FOCUS_KIND[f.k].fill : '#e9ecef') : mode === 'region' ? regionColor(i) : mode === 'jiban' ? jibanColor(i) : m.key ? heat(i) : col(i);
+    const right = mode === 'focus' ? (f ? FOCUS_KIND[f.k].name + (f.fish ? '・漁' : '') + (f.k === 'edu' ? '・候補' : '') : '—') : mode === 'region' ? (ind === 'type' ? esc(rv(i, 'type') || '') : fmtI(ind, rv(i, ind))) : mode === 'jiban' ? ((J[d.n] || []).map(e => e.who).join('・') || '空白') : m.key ? (d.v ? m.fmt(d.v[m.key]) : '—') : d.place;
     return `<div class="row" data-i="${i}">${m.key ? `<small style="width:22px;text-align:right">${r + 1}</small>` : ''}<i class="sw" style="background:${sw}"></i><span>${d.n}</span><small>${right}</small></div>`; }).join('');
 }
 function drawPies() {
@@ -387,7 +453,7 @@ function setMode(m) {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   layers.forEach((l, i) => l.setStyle(style(i, i === sel)));
   const M = MODES[m];
-  D.forEach((d, i) => d.lbl.setTooltipContent(m === 'region' ? `${d.n}<br>${ind === 'type' ? (tgroup(rv(i, 'type')) < 0 ? '' : TGROUPS[tgroup(rv(i, 'type'))][0]) : fmtI(ind, rv(i, ind))}` : m === 'power' ? (() => { const t = topOf(i); return `${d.n}<br>${t.kind === 'empty' ? '（空白）' : t.kind === 'clash' ? '競合：' + t.who.join('・') : t.who[0]}`; })() : m === 'jiban' ? `${d.n}<br>${(J[d.n] || []).map(e => e.who).join('・') || '（空白）'}` : M.key && d.v ? `${d.n}<br>${M.fmt(d.v[M.key])}` : d.n));
+  D.forEach((d, i) => d.lbl.setTooltipContent(m === 'region' ? `${d.n}<br>${ind === 'type' ? (tgroup(rv(i, 'type')) < 0 ? '' : TGROUPS[tgroup(rv(i, 'type'))][0]) : fmtI(ind, rv(i, ind))}` : m === 'focus' ? (showFocusMarks ? d.n : `${d.n}<br>${focusTip(i) || '—'}`) : m === 'power' ? (() => { const t = topOf(i); return `${d.n}<br>${t.kind === 'empty' ? '（空白）' : t.kind === 'clash' ? '競合：' + t.who.join('・') : t.who[0]}`; })() : m === 'jiban' ? `${d.n}<br>${(J[d.n] || []).map(e => e.who).join('・') || '（空白）'}` : M.key && d.v ? `${d.n}<br>${M.fmt(d.v[M.key])}` : d.n));
   const lg = document.getElementById('legend');
   if (M.key) {
     const [lo, hi] = range(M.key);
@@ -403,6 +469,17 @@ function setMode(m) {
       <div style="color:#999;margin-top:4px">出典：国勢調査2020・住基2026年10月末・農林業センサス2020・漁業センサス2018（選挙対策データのシートより）</div>`;
     lg.style.display = 'block';
     document.getElementById('indSel').onchange = e => { ind = e.target.value; setMode('region'); };
+  } else if (m === 'focus') {
+    const cnt = k => D.filter((d, j) => (focusOf(j) || {}).k === k).length;
+    lg.innerHTML = `<b class="lh">重点地区</b>
+      <div style="color:#555;margin:2px 0 4px">公開統計からの<b>推計</b>です（国勢調査2020・農林業センサス2020・漁業センサス2018・住民基本台帳）。</div>
+      <div class="lrow"><i class="sw" style="background:#2b8a3e"></i>農業型（燃料費の影響大）${cnt('agri')}</div>
+      <div class="lrow"><i class="sw" style="background:#c0eb75"></i>農業兼業型（薄い緑）${cnt('mix')}</div>
+      <div class="lrow"><i class="sw" style="background:#228be6"></i>漁業型（燃料費の影響大）${cnt('fish')}</div>
+      <div class="lrow"><i class="sw" style="background:#ffe066;border:2px dashed #f59f00"></i>子育て・教育（黄・破線は候補）${cnt('edu')}</div>
+      <div class="lrow"><i class="sw" style="background:#4dabf7"></i>漁マーク＝漁業も目立つ（泉・清田・福江・中山）</div>
+      <div style="color:#777;margin-top:3px">灰色はこの2つには入れていません。</div>`;
+    lg.style.display = 'block';
   } else if (m === 'power') {
     const st = powerStats().filter(x => x.top > 0);
     lg.innerHTML = `<b class="lh">勢力分布</b><div style="color:#777">各投票区で一番強い人の色</div>
@@ -428,7 +505,20 @@ function setMode(m) {
   } else lg.style.display = 'none';
   renderList();
   drawPies();
+  drawFocusMarks();
   showSync();
+}
+function drawFocusMarks() {
+  focusMarks.clearLayers();
+  const btn = document.getElementById('focusBtn');
+  if (btn) { btn.classList.toggle('on', showFocusMarks); btn.setAttribute('aria-pressed', showFocusMarks ? 'true' : 'false'); }
+  if (!showFocusMarks) { focusMarks.remove(); return; }
+  D.forEach((d, i) => {
+    const f = focusOf(i); if (!f) return;
+    const w = f.fish ? 46 : 24;
+    L.marker(d.c, { icon: L.divIcon({ className: '', html: '<span style="white-space:nowrap">' + focusBadgeHtml(f) + '</span>', iconSize: [w, 20], iconAnchor: [w / 2, 22] }), interactive: false, zIndexOffset: 400 }).addTo(focusMarks);
+  });
+  focusMarks.addTo(map);
 }
 document.getElementById('legend').addEventListener('click', e => { if (e.target.classList.contains('lh')) e.currentTarget.classList.toggle('mini'); });
 document.getElementById('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
@@ -628,6 +718,61 @@ function openData() {
 }
 modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
 window.openEdit = openEdit; window.openData = openData;
+
+// 市営住宅・市営団地。一覧は田原市「市営住宅」
+// https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/index.html
+// 概要 https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1000927.html
+// 施設案内の所在地は町名まで。国土地理院 住所検索API
+// https://msearch.gsi.go.jp/address-search/AddressSearch?q=愛知県田原市田原町
+// は町の代表点（田原町は 34.67319,137.25961）しか返さず、同じ町の団地が1点に重なる。
+// 代表点とのずれの例（GSIの字・番地 と 市の地図ピン）:
+//   田原町大沢 34.67938,137.26454 に対し大沢住宅の市ピンは約900m東
+//   神戸町上り口 34.64740,137.28038 に対し希望が丘の市ピンは約300m
+// そのためピンは各施設案内「地図を表示する」（maps.google.com/maps?q=緯度,経度）の座標。
+// 戸数は各施設案内の管理戸数（2026-03-26）。長寿命化計画（令和5年3月末・12団地）と一致。
+// 仲瀬古だけ施設案内24戸・計画23戸 → 施設案内を採用。
+// 県営住宅・公社住宅（/kurashi/jutaku/1008239/1000928.html）は市営ではないので載せていない。
+const HOUSING = [
+  { n: '西鎌田住宅', addr: '〒441-3421 田原市田原町', area: '衣笠校区', kind: '公営住宅', units: '3DK 147戸', ll: [34.670269, 137.251338], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002971.html' },
+  { n: '緑ヶ丘住宅', addr: '〒441-3427 田原市加治町', area: '衣笠校区', kind: '公営住宅', units: '2K 39戸・3DK 30戸（計69戸）', ll: [34.66124235305206, 137.24713996052742], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002965.html' },
+  { n: '大沢住宅', addr: '〒441-3421 田原市田原町', area: '中部校区', kind: '公営住宅', units: '3DK 24戸', ll: [34.680329, 137.272578], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002973.html' },
+  { n: '希望が丘住宅', addr: '〒441-3415 田原市神戸町', area: '神戸校区', kind: '公営住宅', units: '2K 18戸・3DK 63戸（計81戸）', ll: [34.648199, 137.277222], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002975.html' },
+  { n: '法蔵寺住宅', addr: '〒441-3501 田原市高松町', area: '高松校区', kind: '公営住宅', units: '3DK 30戸', ll: [34.624630, 137.230793], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002995.html' },
+  { n: '西前田住宅', addr: '〒441-3605 田原市江比間町', area: '泉校区', kind: '公営住宅', units: '2K 3戸・3DK 45戸（計48戸）', ll: [34.645382, 137.150620], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002996.html' },
+  { n: '宮ノ前住宅', addr: '〒441-3613 田原市古田町', area: '清田校区', kind: '公営住宅', units: '3DK 72戸', ll: [34.628249, 137.108216], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1002998.html' },
+  { n: '保美住宅', addr: '〒441-3614 田原市保美町', area: '福江校区', kind: '公営住宅', units: '2DK 20戸・3DK 90戸（計110戸）', ll: [34.626563, 137.093215], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1003004.html' },
+  { n: '仲瀬古住宅', addr: '〒441-3614 田原市保美町', area: '福江校区', kind: '公営住宅', units: '3DK 24戸', ll: [34.620696, 137.096231], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1003034.html' },
+  { n: '福祉の里住宅（セントラルコート築出）', addr: '〒441-3421 田原市田原町', area: '中部校区', kind: '公営住宅（シルバーハウジング）・特定公共賃貸住宅', units: '2DK 18戸（シルバー）・3LDK 41戸・4LDK 13戸（計72戸）', ll: [34.670825, 137.271879], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1003035.html' },
+  { n: '築出住宅（スマイルコート築出）', addr: '〒441-3421 田原市田原町', area: '中部校区', kind: '特定公共賃貸住宅（若者向け）', units: '2DK 12戸（101～）・2DK 12戸（105～）（計24戸）', ll: [34.671067, 137.270611], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1003038.html' },
+  { n: '神戸久保川住宅（エクセルコート久保川）', addr: '〒441-3414 田原市神戸町', area: '神戸校区', kind: '公営住宅（シルバーハウジング）・特定公共賃貸住宅', units: '2DK 12戸（シルバー）・3LDK 30戸（計42戸）', ll: [34.661796, 137.278605], src: 'https://www.city.tahara.aichi.jp/kurashi/jutaku/1008239/1003007/1003036.html' },
+];
+HOUSING.forEach(h => {
+  L.marker(h.ll, { icon: L.divIcon({ className: '', html: '<div class="hpin" title="' + esc(h.n) + '">住</div>', iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 700 })
+    .bindTooltip(h.n, { direction: 'top', offset: [0, -10] })
+    .bindPopup(`<div class="pop"><b>${esc(h.n)}</b><table>
+      <tr><td>種別</td><td>${esc(h.kind)}</td></tr>
+      <tr><td>所在地</td><td>${esc(h.addr)}（${esc(h.area)}）</td></tr>
+      <tr><td>戸数</td><td>${esc(h.units)}</td></tr>
+      <tr><td>出典</td><td><a href="${esc(h.src)}" target="_blank" rel="noopener">田原市 施設案内</a></td></tr>
+      </table><div class="note">位置は施設案内「地図を表示する」の座標です。市の掲載住所は町名までのため、地理院の町の代表点は使っていません。</div></div>`, { maxWidth: 280 })
+    .addTo(housing);
+});
+function setHousing(on) {
+  if (showHousing === on && on === map.hasLayer(housing)) {
+    const b = document.getElementById('houseBtn');
+    if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    return;
+  }
+  showHousing = on;
+  const b = document.getElementById('houseBtn');
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (on && !map.hasLayer(housing)) housing.addTo(map);
+  if (!on && map.hasLayer(housing)) map.removeLayer(housing);
+}
+map.on('overlayadd', e => { if (e.layer === housing) setHousing(true); });
+map.on('overlayremove', e => { if (e.layer === housing) setHousing(false); });
+document.getElementById('focusBtn').onclick = () => { showFocusMarks = !showFocusMarks; map.closePopup(); setMode(mode); };
+document.getElementById('houseBtn').onclick = () => setHousing(!showHousing);
 
 setMode('area');
 syncNow();
