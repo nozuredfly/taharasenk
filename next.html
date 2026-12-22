@@ -317,11 +317,13 @@ const KEY = 'tahara_map2_v1', OLDKEY = 'tahara_jiban_v1';
 const OLD_AREA = { '野田第2': '野田' }, KINDS = ['voices', 'looks', 'posts'], RANK = { home: 3, strong: 2, some: 1 };
 let J = {}, PEOPLE = [], K = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-// 27投票区のころの入力を26投票区に合わせる。同じ人が両方にいたら強い方を残す
+// 27投票区のころの入力を26投票区に合わせる。同じ人が両方にいたら強い方を残し、メモは両方残す
 function fold(j) {
   const o = {}; D.forEach(d => o[d.n] = []);
   Object.entries(j || {}).forEach(([n, es]) => { const a = o[OLD_AREA[n] || n]; if (!a) return;
-    (es || []).forEach(e => { const x = OLD_AREA[n] && a.find(y => y.who === e.who); if (!x) a.push({ ...e }); else if (RANK[e.lv] > RANK[x.lv]) x.lv = e.lv; }); });
+    (es || []).forEach(e => { const x = OLD_AREA[n] && a.find(y => y.who === e.who); if (!x) return a.push({ ...e });
+      if (RANK[e.lv] > RANK[x.lv]) x.lv = e.lv;
+      if (e.memo && !(x.memo || '').includes(e.memo)) x.memo = [x.memo, e.memo].filter(Boolean).join('／'); }); });
   return o;
 }
 const person = p => ({ id: p.id || 'n:' + p.n, n: p.n, t: p.t || '新人', g: p.g || '', st: p.st || '', town: p.town || '', home: OLD_AREA[p.home] || p.home || '', comp: p.comp || '', votes: p.votes ?? null, color: p.color || '', memo: p.memo || '', pol: p.pol || '', ref: p.ref || '' });
