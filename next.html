@@ -657,7 +657,13 @@ document.getElementById('allBtn').onclick = () => map.flyToBounds(all.getBounds(
 // ---- 同期（Googleスプレッドシート本部） ----
 const SKEY = 'tahara_sync2_v1';
 let SYNC = { on: false, url: '', name: '', key: '', queue: [], rev: 0, at: '', by: '', role: '', last: '', err: '', log: [] };
-try { Object.assign(SYNC, JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) {}
+// 前のアプリで共有していた端末では、名前と合言葉を引き継ぐ。URLは新しいものが要るので引き継がない
+const OLD_SYNC = (() => { try { return JSON.parse(localStorage.getItem('tahara_sync_v1')) || {}; } catch (e) { return {}; } })();
+try { Object.assign(SYNC, JSON.parse(localStorage.getItem(SKEY)) || { name: OLD_SYNC.name || '', key: OLD_SYNC.key || '' }); } catch (e) {}
+if (SYNC.on) SYNC.moved = true;
+const needsMove = () => !!OLD_SYNC.on && !SYNC.on && !SYNC.moved;
+// 前のアプリで送れずに残った地盤の入力。どの投票区かだけを使い、中身はこの端末に残っている最新を送る
+const unsentAreas = () => SYNC.moved ? [] : [...new Set((OLD_SYNC.queue || []).filter(o => o.t === 'set').map(o => OLD_AREA[o.d] || o.d))].filter(d => J[d]);
 const saveSync = () => { try { const { log, ...keep } = SYNC; localStorage.setItem(SKEY, JSON.stringify(keep)); } catch (e) {} };
 let busy = false;
 const canEdit = () => !(SYNC.on && SYNC.role === '閲覧');
@@ -707,9 +713,11 @@ async function joinHub() {
   if (o.role !== '編集') { SYNC.queue = []; return; }
   SYNC.queue = mergeOps({ app: 'koe-map', people: PEOPLE, koe: K }, o.data);
   if (!Object.values(o.data.j).some(es => es.length)) D.forEach(d => { if (J[d.n].length) SYNC.queue.push({ t: 'set', d: d.n, es: J[d.n] }); });
+  else unsentAreas().forEach(d => SYNC.queue.push({ t: 'set', d, es: J[d] }));
 }
 const hhmm = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function syncText() {
+  if (needsMove()) return '⚠ 共有が止まっています。新しいURLを入れてください';
   if (!SYNC.on) return 'この端末だけに保存中（共有していません）';
   if (SYNC.err) return `⚠ ${SYNC.err}${SYNC.queue.length ? `・未送信 ${SYNC.queue.length}件` : ''}`;
   return `共有中：${esc(SYNC.name)}（${esc(SYNC.role || '—')}）・最新 ${hhmm(SYNC.at) || '—'} ${SYNC.by ? esc(SYNC.by) + 'さん' : ''}${SYNC.queue.length ? `・未送信 ${SYNC.queue.length}件` : ''}`;
@@ -740,7 +748,7 @@ function openSync() {
     const first = !SYNC.on, before = { ...SYNC };
     if (first && !confirm('共有を始めます。候補者と地盤は本部のデータに合わせ、この端末で入れた声・AIの見立て・SNSの記録は本部に足します。よろしいですか？')) return;
     Object.assign(SYNC, { url, name, key, err: '' });
-    if (first) try { await joinHub(); SYNC.on = true; } catch (e) { Object.assign(SYNC, before, { url, name, key }); saveSync(); return alert(ERR[e.message] || 'つながりません（電波・URLを確認）'); }
+    if (first) try { await joinHub(); SYNC.on = SYNC.moved = true; document.getElementById('note')?.remove(); } catch (e) { Object.assign(SYNC, before, { url, name, key }); saveSync(); return alert(ERR[e.message] || 'つながりません（電波・URLを確認）'); }
     saveSync();
     await syncNow(); openSync();
     if (!SYNC.err) alert('つながりました');
@@ -1067,6 +1075,8 @@ return{cell,legend,brief,go,openArea,refresh,status,editCand:id=>openC(id)};
 KOE.refresh();
 setMode(Object.keys(K.voices).length ? 'koe' : 'area');
 syncNow();
+if (needsMove()) document.getElementById('note').innerHTML = '<button id="noteX" aria-label="閉じる">×</button><b>共有の設定を新しくしてください。</b>届いた新しいURLを貼ると、また共有できます。<br><button id="noteS" style="float:none;margin-top:6px;padding:8px 14px;border-radius:8px;background:#2b4c7e;color:#fff;font-size:14px">共有の設定をひらく</button>';
+document.getElementById('noteS')?.addEventListener('click', openSync);
 document.getElementById('noteX').onclick = () => document.getElementById('note')?.remove();
 
 // 検索（町・小字 → 投票区）
