@@ -80,6 +80,9 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 .secnote{padding:0 12px 6px;font-size:12px;color:#888}
 .oasis{margin:6px 0 2px;padding:4px 8px;border-radius:8px;background:#e6fcf5;border:1px dashed #0ca678;color:#087f5b;font-size:12px;font-weight:bold}
 .obadge{background:#0ca678;color:#fff;border-radius:8px;padding:1px 6px;font-size:11px;font-weight:bold;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.cpin{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:#fff;border:2px solid #333;border-radius:12px;padding:1px 7px 1px 4px;font-size:12px;font-weight:bold;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.cpin i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.cpin small{font-size:10px;background:#2b4c7e;color:#fff;border-radius:6px;padding:0 4px;font-weight:normal}
 </style>
 </head>
 <body>
@@ -170,14 +173,36 @@ function regionHtml(i) {
 }
 
 // 現職18人（市議会ホームページ R8.8.1現在の議員名簿の住所町名より）
-const MEMBERS0 = [
-  ['小川金一','神戸町','自民田原市議団'],['内藤浩','福江町','田原自民クラブ'],['村上誠','豊島町','田原自民クラブ'],
-  ['辻史子','高松町','公明党'],['柳元浩幸','神戸町','市民クラブ'],['山上勝由','六連町','進政会'],
-  ['真野尚功','西山町','自民田原市議団'],['古川美栄','小塩津町','田原自民クラブ'],['中神靖典','浦町','田原自民クラブ'],
-  ['鈴木和基','田原町','田原自民クラブ'],['小川貴夫','古田町','自民田原市議団'],['中村健太郎','赤羽根町','国民民主党'],
-  ['岡本重明','浦町','青嵐会'],['古川幸宏','中山町','自民田原市議団'],['中野哲伸','加治町','田原自民クラブ'],
-  ['平松昭徳','光崎','市民クラブ'],['内藤喜久枝','赤羽根町','自民田原市議団'],['岡本禎稔','野田町','田原自民クラブ'],
+// 候補者の初期リスト（共有していないときに使う。共有中はシート「候補者DB」が正）
+// 競合度とメモは公開ファイルに書かない。非公開のシート「候補者DB」だけに置く
+// [名前, 区分, 所属, 立候補, 地元の町, 地元投票区, 競合度, R5得票, メモ]
+const CAND0 = [
+  ['岡本重明','現職','無所属（青嵐会）','予定','浦町','童浦','',1193.898,''],
+  ['中村健太郎','現職','国民民主党','予定','赤羽根町','赤羽根','',1853,''],
+  ['柳元浩幸','現職','国民民主党（会派：市民クラブ）','予定','神戸町','神戸','',1313,''],
+  ['小川貴夫','現職','自民田原市議団','未定','古田町','清田','',3207.859,''],
+  ['小川金一','現職','自民田原市議団','未定','神戸町','神戸','',2073.14,''],
+  ['辻史子','現職','公明党','未定','高松町','高松','',1944,''],
+  ['山上勝由','現職','進政会','未定','六連町','六連','',1792,''],
+  ['平松昭徳','現職','市民クラブ','未定','光崎','童浦','',1768,''],
+  ['真野尚功','現職','自民田原市議団','未定','西山町','亀山','',1571,''],
+  ['岡本禎稔','現職','田原自民クラブ','未定','野田町','野田','',1562.101,''],
+  ['鈴木和基','現職','田原自民クラブ','未定','田原町','中部','',1442.534,''],
+  ['中野哲伸','現職','田原自民クラブ','未定','加治町','加治','',1426,''],
+  ['村上誠','現職','田原自民クラブ','未定','豊島町','東部','',1378,''],
+  ['内藤喜久枝','現職','自民田原市議団','未定','赤羽根町','赤羽根','',1339.304,''],
+  ['中神靖典','現職','田原自民クラブ','未定','浦町','童浦','',1310,''],
+  ['古川幸宏','現職','自民田原市議団','未定','中山町','中山','',1295.255,''],
+  ['内藤浩','現職','田原自民クラブ','未定','福江町','福江','',1149.695,''],
+  ['古川美栄','現職','田原自民クラブ','未定','小塩津町','堀切','',1091.744,''],
+  ['江口秀和','新人','国民民主党','予定','','','','',''],
+  ['金田しんや','新人','日本維新の会','予定','西神戸町','神戸第2','','',''],
+  ['太田拓也','新人','党派記載なし','うわさ','','','','',''],
+  ['星野学','新人','参政党','予定','','','','',''],
+  ['松本えいし','新人','日本共産党','予定','','','','',''],
+  ['工藤たかし','新人','党派記載なし','うわさ','','','','',''],
 ];
+const toPerson = r => ({ n: r[0], t: r[1], g: r[2], st: r[3], town: r[4], home: r[5], comp: r[6], votes: r[7] === '' ? null : r[7], color: '', memo: r[8] });
 // 住所の町 → 投票区（町内で分かれる所は推定）
 const HOME = { '神戸町':['神戸','神戸町内（神戸／神戸第2のどちらかは未確認）'], '福江町':['福江'], '豊島町':['東部'], '高松町':['高松'],
   '六連町':['六連'], '西山町':['亀山'], '小塩津町':['堀切'], '浦町':['童浦'], '田原町':['中部','田原町内（巴江／中部／加治／衣笠のどれかは未確認）'],
@@ -186,14 +211,14 @@ const LEVELS = { home: ['A（本拠・圧倒的）','#c92a2a','A'], strong: ['B�
 const TYPES = ['現職', '新人', '元職', 'その他'];
 function defaultJiban() {
   const j = {}; D.forEach(d => j[d.n] = []);
-  MEMBERS0.forEach(([n, town, g]) => { const h = HOME[town]; if (h) j[h[0]].push({ who: n, lv: 'home', memo: '住所：' + town + (h[1] ? '。' + h[1] : '') }); });
+  CAND0.filter(r => r[1] === '現職' && r[5]).forEach(r => j[r[5]].push({ who: r[0], lv: 'home', memo: '住所：' + r[4] + ((HOME[r[4]] || [])[1] ? '。' + HOME[r[4]][1] : '') }));
   return j;
 }
 const KEY = 'tahara_jiban_v1';
 let J, PEOPLE;
 function loadJ() {
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.j && o.people) { J = o.j; PEOPLE = o.people; PEOPLE.forEach(p => p.t = p.t || '現職'); D.forEach(d => J[d.n] = J[d.n] || []); return; } } catch (e) {}
-  J = defaultJiban(); PEOPLE = MEMBERS0.map(m => ({ n: m[0], g: m[2], t: '現職' }));
+  J = defaultJiban(); PEOPLE = CAND0.map(toPerson);
 }
 function saveJ() { try { localStorage.setItem(KEY, JSON.stringify({ j: J, people: PEOPLE, t: Date.now() })); } catch (e) { alert('この端末では保存できませんでした'); } }
 loadJ();
@@ -228,7 +253,7 @@ function heat(i) {
 }
 const W = { home: 3, strong: 2, some: 1 };
 const PAL = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6','#9a6324','#469990','#800000','#808000','#000075','#bfef45','#fabed4','#dcbeff','#aaffc3','#ffd8b1','#1abc9c','#c9a000','#7f7fff'];
-const pcol = n => { const k = PEOPLE.findIndex(p => p.n === n); return k < 0 ? '#555' : k < PAL.length ? PAL[k] : `hsl(${Math.round((k * 137.508) % 360)},60%,45%)`; };
+const pcol = n => { const k = PEOPLE.findIndex(p => p.n === n); if (k >= 0 && PEOPLE[k].color && /^#|^rgb|^hsl/.test(PEOPLE[k].color)) return PEOPLE[k].color; return k < 0 ? '#555' : k < PAL.length ? PAL[k] : `hsl(${Math.round((k * 137.508) % 360)},60%,45%)`; };
 function topOf(i) {
   const es = J[D[i].n] || [];
   if (!es.length) return { kind: 'empty', who: [] };
@@ -347,7 +372,7 @@ function renderPower() {
   list.innerHTML = `<div class="sec">人物ごとの勢力</div>
   <div class="secnote">一番手＝その投票区で一番強い（単独）。有権者＝AかBの投票区の有権者合計（2023年）。行をタップで地図に表示。</div>
   <table class="ptab"><tr><th>人物</th><th>一番手</th><th>A</th><th>B</th><th>C</th><th>有権者</th></tr>
-  ${st.map(x => `<tr class="prow" data-who="${esc(x.n)}"><td><i class="sw" style="background:${pcol(x.n)}"></i> ${pname(x.n)}</td><td>${x.top}</td><td>${x.home}</td><td>${x.strong}</td><td>${x.some}</td><td>${x.elec.toLocaleString()}</td></tr>`).join('')}</table>
+  ${st.map(x => `<tr class="prow" data-who="${esc(x.n)}"><td><i class="sw" style="background:${pcol(x.n)}"></i> ${pname(x.n)}${(() => { const p = PEOPLE.find(p => p.n === x.n); return p && p.st && p.st !== '予定' && p.st !== '確定' ? `<small style="color:#888">（${esc(p.st)}）</small>` : ''; })()}</td><td>${x.top}</td><td>${x.home}</td><td>${x.strong}</td><td>${x.some}</td><td>${x.elec.toLocaleString()}</td></tr>`).join('')}</table>
   <div class="sec">激戦区（B以上が2人以上）${hot.length}区</div>
   ${hot.map(x => `<div class="row" data-i="${x.i}"><span>${x.d.n}</span><small>${(J[x.d.n] || []).filter(e => W[e.lv] >= 2).map(e => esc(e.who)).join('・')}</small></div>`).join('') || '<div class="secnote">なし</div>'}
   <div class="sec" style="color:#087f5b">オアシス（Aがいなくて空きGが3点以上）${empty.length}区</div>
@@ -382,6 +407,48 @@ function drawPies() {
   pies.addTo(map);
 }
 map.on('zoomend', drawPies);
+// ---- 候補者のピン（地元投票区に名前を出す） ----
+const cands = L.layerGroup();
+let showCands = true, candFilter = 'run';
+const CF = { all: ['全員', p => true], run: ['立候補（確定・予定・うわさ）', p => ['確定', '予定', 'うわさ'].includes(p.st)], new: ['新人だけ', p => p.t === '新人'], high: ['競合度「高」と応援対象', p => p.comp === '高' || (p.memo || '').includes('応援対象')] };
+const STC = { '確定': '#2b8a3e', '予定': '#1971c2', 'うわさ': '#f08c00', '未定': '#868e96', '不出馬': '#ced4da' };
+function personHtml(p) {
+  const where = D.filter(d => (J[d.n] || []).some(e => e.who === p.n)).map(d => { const e = J[d.n].find(e => e.who === p.n); return `${d.n}<b>${LEVELS[e.lv][2]}</b>`; });
+  return `<div class="pop"><b><i class="sw" style="background:${pcol(p.n)}"></i> ${pname(p.n)}</b>
+  <table><tr><td>区分</td><td>${esc(p.t || '')}</td></tr><tr><td>所属</td><td>${esc(p.g || '—')}</td></tr>
+  <tr><td>立候補</td><td><span class="tag" style="background:${STC[p.st] || '#adb5bd'}">${esc(p.st || '—')}</span></td></tr>
+  <tr><td>地元</td><td>${esc(p.town || '未確認')}${p.home ? '（' + esc(p.home) + '投票区）' : ''}</td></tr>
+  <tr><td>競合度</td><td>${esc(p.comp || '—')}</td></tr>${p.votes != null && p.votes !== '' ? `<tr><td>R5得票</td><td>${Number(p.votes).toLocaleString()}票</td></tr>` : ''}
+  <tr><td>地盤</td><td>${where.join('、') || 'まだ入力なし'}</td></tr>${p.memo ? `<tr><td>メモ</td><td>${esc(p.memo)}</td></tr>` : ''}</table>
+  <div class="note">${SYNC.on ? '所属・立候補・地元などはシート「候補者DB」で直せます' : ''}</div></div>`;
+}
+function drawCands() {
+  cands.clearLayers();
+  if (!showCands || !['jiban', 'power'].includes(mode) || map.getZoom() < 11.5) { cands.remove(); return; }
+  const by = {};
+  PEOPLE.filter(CF[candFilter][1]).forEach(p => { if (p.home && D.some(d => d.n === p.home)) (by[p.home] = by[p.home] || []).push(p); });
+  Object.entries(by).forEach(([dn, ps]) => {
+    const d = D.find(x => x.n === dn);
+    ps.forEach((p, k) => {
+      const html = `<span class="cpin" style="border-color:${pcol(p.n)}"><i style="background:${pcol(p.n)}"></i>${esc(p.n)}${p.t !== '現職' ? `<small>${esc(p.t)}</small>` : ''}</span>`;
+      L.marker(d.c, { icon: L.divIcon({ className: '', html, iconSize: [0, 0], iconAnchor: [-14, -18 - k * 22] }), zIndexOffset: 1000 })
+        .bindPopup(() => personHtml(p), { maxWidth: 280, autoPanPaddingTopLeft: L.point(10, 120) }).addTo(cands);
+    });
+  });
+  cands.addTo(map);
+}
+map.on('zoomend', drawCands);
+const noHome = () => PEOPLE.filter(CF[candFilter][1]).filter(p => !p.home);
+const candCtl = () => `<div class="lrow" style="margin-top:6px"><label><input type="checkbox" id="cChk" ${showCands ? 'checked' : ''}> 候補者のピン</label></div>
+  <select id="cSel">${Object.entries(CF).map(([k, v]) => `<option value="${k}" ${k === candFilter ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+  ${noHome().length ? `<div style="color:#888;margin-top:3px">地元未確認：${noHome().map(p => `<a href="#" onclick="openPerson('${esc(p.n)}');return false">${esc(p.n)}</a>`).join('、')}</div>` : ''}`;
+function bindCandCtl() {
+  const c = document.getElementById('cChk'), s = document.getElementById('cSel');
+  if (c) c.onchange = e => { showCands = e.target.checked; drawCands(); };
+  if (s) s.onchange = e => { candFilter = e.target.value; setMode(mode); };
+}
+function openPerson(n) { const p = PEOPLE.find(p => p.n === n); if (p) L.popup({ maxWidth: 280 }).setLatLng(map.getCenter()).setContent(personHtml(p)).openOn(map); }
+window.openPerson = openPerson;
 function setMode(m) {
   mode = m;
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -412,6 +479,7 @@ function setMode(m) {
       <div class="lrow"><i class="sw" style="background:#fff;border:2px dashed #0ca678"></i>オアシス（Aがいなくて空きGが3点以上）</div>
       <div class="lrow"><i class="sw" style="background:${GCOL}"></i>円グラフのG＝空き</div>
       <div class="lrow" style="margin-top:4px"><label><input type="checkbox" id="pieChk" ${showPies ? 'checked' : ''}> 地図に円グラフを出す</label></div>
+      ${candCtl()}
       <div class="lbtn"><button onclick="openPower()">勢力表を見る</button><button onclick="openPeople()">人物の管理</button><button onclick="openSync()">同期</button></div>
       <div id="syncLine" style="margin-top:6px;font-size:11px" onclick="openSync()"></div>`;
     lg.style.display = 'block';
@@ -421,6 +489,7 @@ function setMode(m) {
       <select id="who"><option value="">全員（人数で色分け）</option>${PEOPLE.map(p => `<option ${p.n === focusWho ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select>
       ${focusWho ? Object.values(LEVELS).map(l => `<div class="lrow"><i class="sw" style="background:${l[1]}"></i>${l[0]}</div>`).join('')
         : ['空白（だれもいない）', '1人', '2人', '3人以上'].map((t, k) => `<div class="lrow"><i class="sw" style="background:${['#ffe066', '#b2f2bb', '#69db7c', '#2f9e44'][k]}"></i>${t}</div>`).join('')}
+      ${candCtl()}
       <div class="lbtn"><button onclick="openPeople()">人物の管理</button><button onclick="openData()">保存・共有</button><button onclick="openSync()">同期</button></div>
       <div id="syncLine" style="margin-top:6px;font-size:11px" onclick="openSync()"></div>`;
     lg.style.display = 'block';
@@ -428,6 +497,8 @@ function setMode(m) {
   } else lg.style.display = 'none';
   renderList();
   drawPies();
+  drawCands();
+  bindCandCtl();
   showSync();
 }
 document.getElementById('legend').addEventListener('click', e => { if (e.target.classList.contains('lh')) e.currentTarget.classList.toggle('mini'); });
@@ -464,7 +535,7 @@ const ERR = { auth: '名前か合言葉が違います', readonly: '閲覧のみ
 function takeServer(o) {
   SYNC.rev = o.rev; SYNC.at = o.at; SYNC.by = o.by; SYNC.role = o.role || SYNC.role; SYNC.err = ''; SYNC.last = new Date().toISOString();
   if (o.log) SYNC.log = o.log;
-  if (o.data) { J = o.data.j || {}; PEOPLE = o.data.people || []; D.forEach(d => J[d.n] = J[d.n] || []); PEOPLE.forEach(p => p.t = p.t || '現職'); saveJ(); }
+  if (o.data) { J = o.data.j || {}; PEOPLE = o.data.people || []; D.forEach(d => J[d.n] = J[d.n] || []); PEOPLE.forEach(p => p.t = p.t || '新人'); saveJ(); }
   saveSync();
 }
 async function syncNow(quiet) {
@@ -576,11 +647,11 @@ function renderEdit() {
 function openEdit(i) { if (SYNC.on && SYNC.role === '閲覧') return alert('閲覧のみの設定です。編集はできません'); editI = i; draft = (J[D[i].n] || []).map(e => ({ ...e })); renderEdit(); modal.classList.add('open'); }
 function openPeople(back) {
   const render = () => {
-    mbox.innerHTML = `<h3>人物の管理</h3><div class="sub">新人・元職などの立候補予定者をここで登録します。名前を直すと、入力済みの地盤も一緒に直ります。</div>
+    mbox.innerHTML = `<h3>人物の管理</h3><div class="sub">新人・元職などの立候補予定者をここで登録します。名前を直すと、入力済みの地盤も一緒に直ります。${SYNC.on ? '所属・立候補・地元・競合度は、シート「候補者DB」で直してください（次の同期で反映）。' : ''}</div>
     <div class="ent" style="grid-template-columns:1fr auto auto"><input id="pN" placeholder="名前（例：田原 太郎）"><select id="pT">${TYPES.map(t => `<option ${t === '新人' ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="del" id="pAdd" style="background:#2b4c7e;color:#fff">追加</button>
     <input id="pG" class="memo" placeholder="所属・メモ（任意）"></div>
     ${PEOPLE.map((p, k) => `<div class="ent" style="grid-template-columns:auto 1fr auto auto;align-items:center"><i class="sw" style="background:${pcol(p.n)}"></i>
-      <input data-pn="${k}" value="${esc(p.n)}"><select data-pt="${k}" style="width:auto">${TYPES.map(t => `<option ${t === p.t ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="del" data-pd="${k}">削除</button></div>`).join('')}
+      <div><input data-pn="${k}" value="${esc(p.n)}"><div style="font-size:11px;color:#888;margin-top:2px">${esc(p.g || '')} ${p.st ? `<span class="tag" style="background:${STC[p.st] || '#adb5bd'}">${esc(p.st)}</span>` : ''} ${p.home ? '地元：' + esc(p.home) : '地元未確認'}${p.comp && p.comp !== '—' ? '・競合度 ' + esc(p.comp) : ''}</div></div><select data-pt="${k}" style="width:auto">${TYPES.map(t => `<option ${t === p.t ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="del" data-pd="${k}">削除</button></div>`).join('')}
     <div class="acts"><button class="pri" id="pClose">閉じる</button></div>`;
     document.getElementById('pAdd').onclick = () => {
       const n = document.getElementById('pN').value.trim(); if (!n) return alert('名前を入れてください');
