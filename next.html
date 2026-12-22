@@ -345,7 +345,12 @@ function applyOp(op) {
 // 別の場所の内容（from）を、今の内容（base）に足すための操作を作る。候補者は名前で照らし合わせる
 function mergeOps(from, base) {
   const ids = {}, ops = [], koe = from.koe || {};
-  (from.people || []).filter(p => p && p.n).map(person).forEach(p => { const q = base.people.find(x => x.n === p.n); ids[p.id] = q ? q.id : p.id; if (!q) ops.push({ t: 'pSet', p }); });
+  (from.people || []).filter(p => p && p.n).map(person).forEach(p => { p.n = p.n.replace(/\s/g, ''); const q = base.people.find(x => x.n === p.n); ids[p.id] = q ? q.id : p.id;
+    if (!q) return ops.push({ t: 'pSet', p });
+    // 同じ人がいるときは、空いている政策と出典だけを補う。「声の地図」からの引っ越しと共有の開始では、違う政策も書き足す
+    const x = { ...q }; ['pol', 'ref'].forEach(k => { if (p[k] && !x[k]) x[k] = p[k]; });
+    if (from.app === 'koe-map' && p.pol && !x.pol.includes(p.pol)) x.pol += '\n' + p.pol;
+    if (x.pol !== q.pol || x.ref !== q.ref) ops.push({ t: 'pSet', p: x }); });
   const to = c => ids[c] || c;
   KINDS.forEach(c => Object.entries(koe[c] || {}).forEach(([id, d]) => { if ((base.koe[c] || {})[id]) return;
     const x = { ...d }; if (x.cand) x.cand = to(x.cand); if (x.lv) x.lv = x.lv.map(l => ({ ...l, c: to(l.c) })); ops.push({ t: 'kPut', c, id, d: x }); }));
@@ -700,7 +705,7 @@ async function joinHub() {
   const o = await call({ action: 'load' });
   if (!(o.v >= 3) || !o.data) throw new Error('old');
   if (o.role !== '編集') { SYNC.queue = []; return; }
-  SYNC.queue = mergeOps({ people: PEOPLE, koe: K }, o.data);
+  SYNC.queue = mergeOps({ app: 'koe-map', people: PEOPLE, koe: K }, o.data);
   if (!Object.values(o.data.j).some(es => es.length)) D.forEach(d => { if (J[d.n].length) SYNC.queue.push({ t: 'set', d: d.n, es: J[d.n] }); });
 }
 const hhmm = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -793,7 +798,7 @@ function renderEdit() {
 function openEdit(i) { if (!canEdit()) return alert('閲覧のみの設定です。編集はできません'); editI = i; draft = (J[D[i].n] || []).map(e => ({ ...e })); renderEdit(); modal.classList.add('open'); }
 function openData() {
   mbox.innerHTML = `<h3>控えと引っ越し</h3>
-  <div class="sub">候補者・地盤・声・AIの見立て・SNSの記録を、まとめて文字で控えます。陣営の内部情報なので、送る相手に気を付けてください。</div>
+  <div class="sub">候補者・地盤・声・AIの見立て・SNSの記録を、まとめて文字で控えます。「田原 声の地図」から移すときは、あちらの一覧にある「引っ越し用にコピー」を押し、下の文字を全部消してから貼り付けて読み込んでください。陣営の内部情報なので、送る相手に気を付けてください。</div>
   <textarea id="dataT" rows="6">${esc(JSON.stringify({ j: J, people: PEOPLE, koe: K }))}</textarea>
   <div class="acts"><button id="copyD">コピー</button><button id="loadD">貼り付けた内容を読み込む</button></div>
   <div class="acts"><button id="syncD" style="background:#e6fcf5;color:#087f5b">2人で共有する（同期の設定）</button></div>
@@ -803,9 +808,10 @@ function openData() {
   document.getElementById('copyD').onclick = () => { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
     (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(() => alert('コピーしました'), () => { document.execCommand('copy'); alert('コピーしました'); }); };
   document.getElementById('loadD').onclick = () => {
-    let o; try { o = JSON.parse(ta.value); if (!o.j || !o.people) throw 0; } catch (e) { return alert('読み込めませんでした。コピーした文字をそのまま貼り付けてください'); }
-    if (!confirm(`地盤は貼り付けた内容に置き換わり、候補者と声などは足りないものだけ足します。${SYNC.on ? '共有している相手にも反映されます。' : ''}よろしいですか？`)) return;
-    const j = fold(o.j), ops = mergeOps(o, { people: PEOPLE, koe: K });
+    let o; try { o = JSON.parse(ta.value); if (!(o.j && o.people) && !(o.app === 'koe-map' && o.koe)) throw 0; } catch (e) { return alert('読み込めませんでした。コピーした文字をそのまま貼り付けてください'); }
+    const n = c => Object.keys((o.koe || {})[c] || {}).length;
+    if (!confirm(`声${n('voices')}件・AIの見立て${n('looks')}件・SNS投稿${n('posts')}件が入っています。${o.j ? '地盤は貼り付けた内容に置き換わり、' : '地盤は変えません。'}候補者と声などは足りないものだけ足します。${SYNC.on ? '共有している相手にも反映されます。' : ''}よろしいですか？`)) return;
+    const j = o.j ? fold(o.j) : J, ops = mergeOps(o, { people: PEOPLE, koe: K });
     D.forEach(d => { if (JSON.stringify(j[d.n]) !== JSON.stringify(J[d.n])) ops.push({ t: 'set', d: d.n, es: j[d.n] }); });
     try { commit(ops); } catch (e) { return alert(ERR[e.message] || 'この端末では保存できませんでした'); }
     modal.classList.remove('open'); setMode(mode); alert('読み込みました');
