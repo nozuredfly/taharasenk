@@ -349,7 +349,7 @@ function mergeOps(from, base) {
     if (!q) return ops.push({ t: 'pSet', p });
     // 同じ人がいるときは、空いている政策と出典だけを補う。「声の地図」からの引っ越しと共有の開始では、違う政策も書き足す
     const x = { ...q }; ['pol', 'ref'].forEach(k => { if (p[k] && !x[k]) x[k] = p[k]; });
-    if (from.app === 'koe-map' && p.pol && !x.pol.includes(p.pol)) x.pol += '\n' + p.pol;
+    if (from.app === 'koe-map') x.pol = [x.pol, ...p.pol.split('\n').filter(l => l && !x.pol.includes(l))].filter(Boolean).join('\n');
     if (x.pol !== q.pol || x.ref !== q.ref) ops.push({ t: 'pSet', p: x }); });
   const to = c => ids[c] || c;
   KINDS.forEach(c => Object.entries(koe[c] || {}).forEach(([id, d]) => { if ((base.koe[c] || {})[id]) return;
