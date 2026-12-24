@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
   <button class="btn" id="listBtn">一覧</button>
 </div>
 <div id="sug"></div>
-<div id="modes"><button data-m="koe">声</button><button data-m="move">動き</button><button data-m="look">情勢</button><button data-m="sns">SNS</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="region">地域</button></div>
+<div id="modes"><button data-m="post">配布</button><button data-m="koe">声</button><button data-m="move">動き</button><button data-m="look">情勢</button><button data-m="sns">SNS</button><button data-m="jiban">地盤</button><button data-m="power">勢力</button><button data-m="area" class="on">投票区</button><button data-m="rate">投票率</button><button data-m="abst">棄権</button><button data-m="early">期日前</button><button data-m="region">地域</button></div>
 <div id="legend"></div>
 <div id="modal"><div id="mbox"></div></div>
 <div id="fab">
@@ -180,6 +180,8 @@ form{display:grid;gap:14px;margin-top:12px}form label{font-weight:700;font-size:
  <div id="topics"></div><div id="recs"><h2 style="padding-top:28px">記録一覧</h2>
  <div class="act" style="margin-top:12px"><input id="q" type="search" aria-label="記録を検索" placeholder="話題・内容・投票区で検索" style="flex:1"><button id="csv">CSVで控える</button></div><div id="list"></div></div><div class="box" style="margin-top:28px"><b>保存先</b><p id="st" class="meta"></p><div class="act" style="margin-top:8px"><button data-sync>共有の設定</button><button data-data>控えと引っ越し</button></div></div></section>
 <section id="v-cand" class="w" hidden><div class="top" style="padding-top:22px;margin:0"><h2>候補者</h2><button id="addC">候補者を追加</button></div><div id="cands"></div></section>
+<section id="v-post" class="w" hidden><button data-map style="margin-block:14px">地図へ戻る</button><div class="top"><h2>ポスティング</h2><button class="go" data-fadd>配った枚数を記録</button></div>
+ <div class="act" style="margin-top:12px"><label style="flex:1;font-size:14px">チラシ<select id="ff"></select></label><button id="fcsv" style="align-self:end">CSVで控える</button></div><div id="fly"></div></section>
 <section id="v-sns" class="w" hidden><div id="mvw"><div class="top" style="padding-top:22px;margin:0"><h2>動き</h2><label style="font-size:14px">刻み<select id="step"><option value="7">7日ごと</option><option value="1">1日ごと</option></select></label></div><div id="mv"></div></div>
  <div class="top" style="padding-top:28px;margin:0"><h2>SNS・動画の投稿</h2><button class="go" id="addP">投稿を登録</button></div>
  <div class="act" style="margin-top:12px"><label style="flex:1;font-size:14px">候補者<select id="sc2"></select></label><button id="pcsv" style="align-self:end">CSVで控える</button></div><div id="sns"></div></section>
@@ -210,6 +212,14 @@ form{display:grid;gap:14px;margin-top:12px}form label{font-weight:700;font-size:
  <label>メモ<small>陣営の中だけで見るメモです</small><textarea id="c-memo" rows="2" maxlength="2000"></textarea></label>
  <div class="act"><button class="go" id="sc">保存する</button><button type="button" data-x>閉じる</button><button type="button" id="dcd">削除</button></div><p id="ec" class="meta" role="alert"></p>
 </form></dialog>
+
+<dialog id="df" aria-labelledby="dfh"><h2 id="dfh">ポスティングを記録</h2><form id="ff1">
+ <div class="two"><label>投票区<select id="f-area" required></select></label><label>地区<select id="f-town"></select></label></div>
+ <label>枚数<input id="f-n" inputmode="numeric" required maxlength="12" autocomplete="off" placeholder="例：120"></label><p class="meta" id="f-hint"></p>
+ <div class="two"><label>配った日<input id="f-date" type="date"></label><label>配った人<input id="f-who" maxlength="40" autocomplete="off"></label></div>
+ <label>チラシの名前<small>同じチラシは毎回同じ名前に。種類ごとに分けて見られます</small><input id="f-flyer" list="flys" maxlength="60" autocomplete="off" placeholder="例：活動報告 12月号"></label><datalist id="flys"></datalist>
+ <label>メモ<small>配れなかった場所など。個人の名前や住所は書かないでください</small><input id="f-memo" maxlength="300" autocomplete="off"></label>
+ <div class="act"><button class="go" id="fsv">保存する</button><button id="fnx" value="next">保存して次の地区へ</button><button type="button" data-x>閉じる</button><button type="button" id="fdel">削除</button></div><p id="ef" class="meta" role="alert"></p></form></dialog>
 
 <dialog id="dp" aria-labelledby="dph"><h2 id="dph">投稿を登録</h2><form id="fp1">
  <label>リンク<small>貼ると、媒体を自動で選びます</small><input id="p-url" type="url" maxlength="600" autocomplete="off" placeholder="https://"></label>
@@ -252,6 +262,7 @@ const MODES = {
   power: { name: '勢力分布' },
   region: { name: '地域の特徴' },
   koe: { name: '届いた声', koe: 'v' },
+  post: { name: 'ポスティングした枚数', koe: 'p' },
   move: { name: '動き（直近7日と前の7日）', koe: 'm' },
   look: { name: '情勢（確定した見立て）', koe: 's' },
   sns: { name: 'SNSの市内での反応', koe: 'n' },
@@ -260,6 +271,8 @@ const MODES = {
 let mode = 'area';
 // 投票区の地域特徴（選挙対策データ「投票区の地域特徴」シートより。国勢調査2020・住基2026.10・農林業センサス2020・漁業センサス2018）
 const RG = {"東部":{"type":"住宅地型（新興住宅地・世帯増加）","why":"持ち家88%・共同住宅7%・世帯10年+11.9%/人口-4.4%（市-10.1%）｜年少人口多め（16%）","hh":1439.0,"pop":3859.0,"per":2.68,"hh5":5.4,"hh10":11.9,"pop10":-4.4,"old":26.7,"kid":16.2,"agri":15.9,"fishP":0.4,"mfg":25.4,"own":88.4,"apt":6.6,"farmR":7.5,"crop":"露地野菜51 / 施設野菜11 / 稲作7","fishN":null,"shared":""},"童浦":{"type":"工業・社宅型","why":"製造業52%（市20%）・給与住宅24%・民営借家10%・共同住宅37%","hh":2072.0,"pop":4344.0,"per":2.1,"hh5":9.3,"hh10":1.3,"pop10":-17.3,"old":16.2,"kid":15.3,"agri":9.0,"fishP":0.1,"mfg":52.3,"own":53.0,"apt":37.1,"farmR":6.9,"crop":"露地野菜46 / 花き20 / 稲作9","fishN":null,"shared":""},"童浦第2":{"type":"工業・賃貸アパート型","why":"製造業40%（市20%）・給与住宅15%・民営借家34%・共同住宅50%｜世帯増加","hh":1115.0,"pop":2369.0,"per":2.12,"hh5":10.5,"hh10":18.9,"pop10":-2.9,"old":18.9,"kid":13.7,"agri":10.3,"fishP":0.0,"mfg":39.9,"own":45.5,"apt":50.0,"farmR":7.4,"crop":"露地野菜22 / 稲作8 / 花き6","fishN":null,"shared":""},"大久保":{"type":"農業兼業型（露地野菜）","why":"農業就業者30%・農家数÷世帯19%・製造業20%｜年少人口多め（21%）","hh":542.0,"pop":1633.0,"per":3.01,"hh5":2.1,"hh10":5.7,"pop10":-8.4,"old":22.9,"kid":21.3,"agri":30.4,"fishP":0.1,"mfg":19.7,"own":89.2,"apt":8.2,"farmR":19.4,"crop":"露地野菜41 / 花き21 / 施設野菜14","fishN":null,"shared":""},"巴江":{"type":"市街地型（世帯増加）","why":"農家数÷世帯1.1%・1世帯2.23人・世帯10年+15.6%・共同住宅34%","hh":1972.0,"pop":4406.0,"per":2.23,"hh5":6.7,"hh10":15.6,"pop10":5.0,"old":25.7,"kid":14.5,"agri":5.7,"fishP":0.2,"mfg":29.3,"own":58.0,"apt":33.7,"farmR":1.1,"crop":"果樹2 / 露地野菜1 / 養鶏1","fishN":null,"shared":"田原町"},"中部":{"type":"市街地型","why":"農家数÷世帯0.5%・1世帯2.25人・世帯10年-2.9%・共同住宅34%","hh":972.0,"pop":2189.0,"per":2.25,"hh5":2.0,"hh10":-2.9,"pop10":-12.8,"old":25.7,"kid":14.5,"agri":5.7,"fishP":0.2,"mfg":29.3,"own":58.0,"apt":33.7,"farmR":0.5,"crop":"","fishN":null,"shared":"田原町"},"加治":{"type":"市街地型（世帯増加）","why":"農家数÷世帯4.9%・1世帯2.31人・世帯10年+12.2%・共同住宅45%","hh":1455.0,"pop":3366.0,"per":2.31,"hh5":3.5,"hh10":12.2,"pop10":-1.6,"old":24.7,"kid":13.5,"agri":8.8,"fishP":0.2,"mfg":22.8,"own":51.7,"apt":44.7,"farmR":4.9,"crop":"露地野菜20 / 果樹11 / 花き8","fishN":null,"shared":""},"衣笠":{"type":"寮・社宅型","why":"住基の男性比率66%・1世帯1.62人（東滝頭の単身男性寮が影響）","hh":1741.0,"pop":2815.0,"per":1.62,"hh5":64.9,"hh10":57.7,"pop10":17.5,"old":25.7,"kid":14.5,"agri":5.7,"fishP":0.2,"mfg":29.3,"own":58.0,"apt":33.7,"farmR":2.7,"crop":"露地野菜6 / 果樹5 / 稲作3","fishN":null,"shared":"田原町"},"神戸":{"type":"市街地型（世帯増加）","why":"農家数÷世帯0.8%・1世帯2.06人・世帯10年+11.8%・共同住宅35%","hh":1649.0,"pop":3397.0,"per":2.06,"hh5":7.9,"hh10":11.8,"pop10":-6.6,"old":26.6,"kid":12.2,"agri":17.7,"fishP":0.3,"mfg":23.6,"own":61.6,"apt":35.1,"farmR":0.8,"crop":"露地野菜10 / 施設野菜1","fishN":0.0,"shared":"神戸町ほか5町"},"神戸第2":{"type":"農業兼業型（露地野菜）","why":"農業就業者18%・農家数÷世帯22%・製造業24%","hh":952.0,"pop":2517.0,"per":2.64,"hh5":0.7,"hh10":2.6,"pop10":-12.9,"old":26.6,"kid":12.2,"agri":17.7,"fishP":0.3,"mfg":23.6,"own":61.6,"apt":35.1,"farmR":22.2,"crop":"露地野菜110 / 花き25 / 施設野菜24","fishN":0.0,"shared":"神戸町ほか5町"},"大草":{"type":"農業兼業型（露地野菜）","why":"農業就業者28%・農家数÷世帯17%・製造業18%｜年少人口多め（16%）","hh":406.0,"pop":1145.0,"per":2.82,"hh5":3.6,"hh10":7.4,"pop10":-10.8,"old":31.5,"kid":16.3,"agri":28.0,"fishP":0.3,"mfg":18.4,"own":95.1,"apt":3.3,"farmR":16.6,"crop":"露地野菜38 / 花き9 / 施設野菜7","fishN":null,"shared":""},"野田":{"type":"農業兼業型（露地野菜）","why":"農業就業者27%・農家数÷世帯25%・製造業17%（野田と旧野田第2を合わせて計算）","hh":992.0,"pop":2618.0,"per":2.64,"hh5":4.2,"hh10":6.2,"pop10":-17.8,"old":32.4,"kid":9.9,"agri":27.5,"fishP":0.0,"mfg":16.8,"own":91.1,"apt":4.0,"farmR":24.8,"crop":"露地野菜62 / 花き35 / 稲作23","fishN":null,"shared":""},"六連":{"type":"農業型（露地野菜中心）","why":"農業就業者42%（市28%）・農家数÷世帯23%・販売1位は露地野菜・施設野菜｜高齢化（65歳以上38%）","hh":558.0,"pop":1400.0,"per":2.51,"hh5":-6.5,"hh10":-1.8,"pop10":-17.4,"old":38.3,"kid":9.5,"agri":41.5,"fishP":0.1,"mfg":18.6,"own":93.1,"apt":2.7,"farmR":23.3,"crop":"露地野菜104 / 施設野菜21 / 工芸作物2","fishN":0.0,"shared":""},"高松":{"type":"農業型（花き中心）","why":"農業就業者51%（市28%）・農家数÷世帯32%・販売1位は花き・露地野菜","hh":478.0,"pop":1321.0,"per":2.76,"hh5":2.1,"hh10":2.4,"pop10":-14.3,"old":32.4,"kid":12.6,"agri":50.6,"fishP":1.5,"mfg":9.7,"own":83.5,"apt":6.6,"farmR":32.1,"crop":"花き98 / 露地野菜16 / 施設野菜11","fishN":null,"shared":""},"赤羽根":{"type":"農業型（花き中心）","why":"農業就業者44%（市28%）・農家数÷世帯25%・販売1位は花き・施設野菜","hh":859.0,"pop":2173.0,"per":2.53,"hh5":6.4,"hh10":7.6,"pop10":-9.4,"old":29.0,"kid":14.6,"agri":43.9,"fishP":0.9,"mfg":10.4,"own":83.0,"apt":9.2,"farmR":25.0,"crop":"花き73 / 施設野菜34 / 露地野菜19","fishN":53.0,"shared":""},"若戸":{"type":"農業型（花き中心）","why":"農業就業者54%（市28%）・農家数÷世帯41%・販売1位は花き・施設野菜｜高齢化（65歳以上36%）","hh":556.0,"pop":1518.0,"per":2.73,"hh5":9.9,"hh10":8.6,"pop10":-14.6,"old":35.8,"kid":11.2,"agri":54.2,"fishP":0.8,"mfg":7.6,"own":91.1,"apt":0.2,"farmR":41.4,"crop":"花き141 / 施設野菜18 / 露地野菜8","fishN":null,"shared":""},"泉":{"type":"農業型（花き中心）","why":"農業就業者45%（市28%）・農家数÷世帯26%・販売1位は花き・露地野菜｜漁業併存（就業者2.8%）・高齢化（65歳以上36%）","hh":1265.0,"pop":3051.0,"per":2.41,"hh5":6.4,"hh10":3.4,"pop10":-16.9,"old":36.1,"kid":10.0,"agri":44.8,"fishP":2.8,"mfg":9.5,"own":89.5,"apt":3.8,"farmR":26.0,"crop":"花き157 / 露地野菜66 / 酪農22","fishN":73.0,"shared":""},"清田":{"type":"農業兼業型（花き）","why":"農業就業者34%・農家数÷世帯24%・製造業11%｜漁業併存（就業者3.0%）・高齢化（65歳以上35%）","hh":745.0,"pop":1930.0,"per":2.59,"hh5":0.7,"hh10":1.5,"pop10":-13.7,"old":35.3,"kid":11.6,"agri":34.3,"fishP":3.0,"mfg":11.0,"own":81.5,"apt":16.6,"farmR":23.5,"crop":"花き70 / 露地野菜60 / 施設野菜12","fishN":115.0,"shared":""},"福江":{"type":"農業兼業型（花き）","why":"農業就業者29%・農家数÷世帯9%・製造業8%｜漁業併存（就業者4.0%）","hh":857.0,"pop":2225.0,"per":2.6,"hh5":0.0,"hh10":0.2,"pop10":-18.0,"old":33.4,"kid":10.3,"agri":29.1,"fishP":4.0,"mfg":8.4,"own":79.3,"apt":12.8,"farmR":8.6,"crop":"花き35 / 露地野菜7 / 施設野菜7","fishN":84.0,"shared":""},"保美":{"type":"農業兼業型（花き）","why":"農業就業者32%・農家数÷世帯14%・製造業11%｜高齢化（65歳以上35%）","hh":505.0,"pop":1150.0,"per":2.28,"hh5":-7.2,"hh10":-9.3,"pop10":-21.3,"old":35.2,"kid":12.3,"agri":31.8,"fishP":1.6,"mfg":11.4,"own":62.9,"apt":33.4,"farmR":13.8,"crop":"花き22 / 露地野菜21 / 施設野菜8","fishN":null,"shared":""},"中山":{"type":"農業型（露地野菜中心）","why":"農業就業者52%（市28%）・農家数÷世帯39%・販売1位は露地野菜・花き｜漁業併存（就業者2.7%）","hh":660.0,"pop":1979.0,"per":3.0,"hh5":-2.2,"hh10":0.5,"pop10":-18.0,"old":31.5,"kid":12.1,"agri":52.1,"fishP":2.7,"mfg":5.6,"own":89.2,"apt":1.0,"farmR":38.8,"crop":"露地野菜149 / 花き43 / 施設野菜28","fishN":81.0,"shared":""},"小中山":{"type":"漁業型（農業併存）","why":"漁業就業者10.0%（市1.1%）・漁業経営体79｜高齢化（65歳以上40%）","hh":701.0,"pop":1666.0,"per":2.38,"hh5":-2.8,"hh10":-3.8,"pop10":-23.7,"old":40.4,"kid":9.2,"agri":40.4,"fishP":10.0,"mfg":5.7,"own":95.7,"apt":0.2,"farmR":23.1,"crop":"露地野菜66 / 花き41 / 施設野菜39","fishN":161.0,"shared":""},"亀山":{"type":"農業型（露地野菜中心）","why":"農業就業者62%（市28%）・農家数÷世帯22%・販売1位は露地野菜・施設野菜｜高齢化（65歳以上36%）","hh":332.0,"pop":941.0,"per":2.83,"hh5":0.6,"hh10":-2.9,"pop10":-18.3,"old":36.0,"kid":11.0,"agri":61.6,"fishP":1.2,"mfg":4.9,"own":92.7,"apt":0.0,"farmR":21.6,"crop":"露地野菜59 / 施設野菜10 / 花き3","fishN":null,"shared":""},"伊良湖":{"type":"農業型（施設野菜中心）","why":"農業就業者54%（市28%）・農家数÷世帯37%・販売1位は施設野菜・花き","hh":263.0,"pop":636.0,"per":2.42,"hh5":-1.5,"hh10":1.2,"pop10":-23.7,"old":34.3,"kid":9.4,"agri":54.2,"fishP":0.0,"mfg":3.6,"own":74.4,"apt":3.2,"farmR":37.2,"crop":"施設野菜53 / 花き23 / 露地野菜9","fishN":43.0,"shared":"伊良湖岬漁業地区"},"堀切":{"type":"農業型（花き中心）","why":"農業就業者58%（市28%）・農家数÷世帯43%・販売1位は花き・露地野菜｜高齢化（65歳以上39%）","hh":539.0,"pop":1468.0,"per":2.72,"hh5":-1.5,"hh10":-5.9,"pop10":-24.2,"old":38.6,"kid":8.5,"agri":58.0,"fishP":0.3,"mfg":4.6,"own":95.6,"apt":0.0,"farmR":42.6,"crop":"花き136 / 露地野菜25 / 施設野菜19","fishN":43.0,"shared":"伊良湖岬漁業地区"},"和地":{"type":"農業型（施設野菜中心）","why":"農業就業者67%（市28%）・農家数÷世帯45%・販売1位は施設野菜・花き｜高齢化（65歳以上36%）","hh":366.0,"pop":1000.0,"per":2.73,"hh5":2.8,"hh10":2.2,"pop10":-20.3,"old":35.8,"kid":8.8,"agri":66.5,"fishP":0.1,"mfg":4.4,"own":86.4,"apt":0.0,"farmR":45.5,"crop":"施設野菜82 / 花き67 / その他作物1","fishN":43.0,"shared":"伊良湖岬漁業地区"}};
+// 地区ごとの世帯数（住基2026年10月末。シート「地区と投票区の対応」より）。ポスティングの行き渡り具合の目安に使う
+const TOWNS = {"東部":[["相川",70],["谷熊",201],["やぐま台",281],["豊島",770],["御殿山",117]],"童浦":[["浦",519],["西浦",722],["波瀬",100],["姫見台",176],["光崎",323],["童台",232]],"童浦第2":[["吉胡",111],["木綿台",187],["吉胡台",177],["片浜",65],["片西",496],["白谷",79]],"大久保":[["大久保",542]],"巴江":[["一番東",204],["一番西",178],["三番組",364],["四番組東",218],["四番組西",317],["四番組南",376],["蔵王東ケ丘",167],["蔵王南ケ丘",148]],"中部":[["萱町一区",371],["萱町二区",224],["萱町三区",70],["本町",108],["新町",199]],"加治":[["加治",657],["八軒家",385],["赤石",413]],"衣笠":[["衣笠",412],["藤七原",120],["鎌田",281],["東滝頭",928]],"神戸":[["川岸",239],["漆田一区",404],["漆田二区",292],["漆田三区",405],["東赤石",175],["サンコート",134]],"神戸第2":[["神戸市場",99],["青津",154],["希望が丘",72],["赤松",180],["志田",70],["新美",56],["南町",159],["谷ノ口",69],["東ケ谷",93]],"大草":[["大草",268],["大草団地",138]],"野田":[["芦",54],["南",96],["彦田",75],["雲明",97],["保井",63],["東馬草",59],["山ノ神",80],["西馬草",64],["今方",46],["北海道",31],["野田市場",70],["仁崎",108],["ほると台",149]],"六連":[["長上",20],["久美原",73],["浜田",93],["百々",270],["新浜",102]],"高松":[["高松",478]],"赤羽根":[["赤羽根東",282],["赤羽根中",262],["赤羽根西",315]],"若戸":[["池尻",147],["若見",280],["越戸",129]],"泉":[["宇津江",70],["江比間",414],["八王子",178],["村松",120],["馬伏",47],["伊川津",206],["石神",127],["夕陽が浜",103]],"清田":[["山田",46],["高木",159],["折立",165],["古田",375]],"福江":[["長沢",47],["福江",733],["向山",77]],"保美":[["保美",505]],"中山":[["中山",660]],"小中山":[["小中山",701]],"亀山":[["亀山",143],["西山",189]],"伊良湖":[["伊良湖",135],["日出",128]],"堀切":[["堀切",375],["小塩津",164]],"和地":[["和地",277],["土田",89]]};
 const TGROUPS = [
   ['農業型', '#2b8a3e', t => t.startsWith('農業型')],
   ['漁業型', '#0b7285', t => t.startsWith('漁業型')],
@@ -314,7 +327,7 @@ const LEVELS = { home: ['A（本拠・圧倒的）','#c92a2a','A'], strong: ['B�
 const TYPES = ['現職', '新人', '元職', 'その他'];
 // 候補者・地盤・声は、このファイルには書かない。端末の中と、共有中は非公開のシートだけに置く
 const KEY = 'tahara_map2_v1', OLDKEY = 'tahara_jiban_v1';
-const OLD_AREA = { '野田第2': '野田' }, KINDS = ['voices', 'looks', 'posts'], RANK = { home: 3, strong: 2, some: 1 };
+const OLD_AREA = { '野田第2': '野田' }, KINDS = ['voices', 'looks', 'posts', 'flyers'], RANK = { home: 3, strong: 2, some: 1 };
 let J = {}, PEOPLE = [], K = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 // 27投票区のころの入力を26投票区に合わせる。同じ人が両方にいたら強い方を残し、メモは両方残す
@@ -588,8 +601,8 @@ function bindCandCtl() {
   if (s) s.onchange = e => { candFilter = e.target.value; setMode(mode); };
 }
 function openPerson(id) { const p = PEOPLE.find(p => p.id === id); if (p) L.popup({ maxWidth: 280 }).setLatLng(map.getCenter()).setContent(personHtml(p)).openOn(map); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-person],[data-cand],[data-area]'); if (!b) return;
-  e.preventDefault(); const d = b.dataset; d.person ? openPerson(d.person) : d.cand ? KOE.editCand(d.cand) : KOE.openArea(d.area); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-person],[data-cand],[data-area],[data-post],[data-postlist]'); if (!b) return;
+  e.preventDefault(); const d = b.dataset; 'post' in d ? KOE.openPost(d.post) : 'postlist' in d ? KOE.go('post') : d.person ? openPerson(d.person) : d.cand ? KOE.editCand(d.cand) : KOE.openArea(d.area); });
 function setMode(m) {
   mode = m;
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -666,6 +679,8 @@ if (SYNC.on) SYNC.moved = true;
 const needsMove = () => !!OLD_SYNC.on && !SYNC.on && !SYNC.moved;
 // 前のアプリで送れずに残った地盤の入力。どの投票区かだけを使い、中身はこの端末に残っている最新を送る
 const unsentAreas = () => SYNC.moved ? [] : [...new Set((OLD_SYNC.queue || []).filter(o => o.t === 'set').map(o => OLD_AREA[o.d] || o.d))].filter(d => J[d]);
+// ポスティングは、本部のプログラムが第4版になるまで送らずに端末で待たせる（前の版に送ると、保存されずに消えるため）
+const waits = op => op.c === 'flyers' && !(SYNC.v >= 4);
 const saveSync = () => { try { const { log, ...keep } = SYNC; localStorage.setItem(SKEY, JSON.stringify(keep)); } catch (e) {} };
 let busy = false;
 const canEdit = () => !(SYNC.on && SYNC.role === '閲覧');
@@ -698,11 +713,11 @@ async function syncNow() {
   try {
     let o;
     do {
-      const sent = SYNC.queue.slice(0, 100);
+      const sent = SYNC.queue.filter(op => !waits(op)).slice(0, 100);
       o = await call(sent.length ? { action: 'ops', ops: sent } : { action: 'load' });
       if (!(o.v >= 3) || !o.data) throw new Error('old');
-      SYNC.queue = SYNC.queue.slice(sent.length); saveSync();
-    } while (SYNC.queue.length);
+      SYNC.queue = SYNC.queue.filter(op => !sent.includes(op)); SYNC.v = o.v; saveSync();
+    } while (SYNC.queue.some(op => !waits(op)));
     if (takeServer(o)) { KOE.refresh(); if (!modal.classList.contains('open')) setMode(mode); }
   } catch (e) {
     SYNC.err = ERR[e.message] || 'つながりません（電波・URLを確認）'; saveSync();
@@ -722,6 +737,8 @@ function syncText() {
   if (needsMove()) return '⚠ 共有が止まっています。新しいURLを入れてください';
   if (!SYNC.on) return 'この端末だけに保存中（共有していません）';
   if (SYNC.err) return `⚠ ${SYNC.err}${SYNC.queue.length ? `・未送信 ${SYNC.queue.length}件` : ''}`;
+  const w = SYNC.queue.filter(waits).length;
+  if (w && w === SYNC.queue.length) return `共有中：${esc(SYNC.name)}・ポスティング${w}件はこの端末に保存済み。本部のプログラムを新しくすると自動で送ります`;
   return `共有中：${esc(SYNC.name)}（${esc(SYNC.role || '—')}）・最新 ${hhmm(SYNC.at) || '—'} ${SYNC.by ? esc(SYNC.by) + 'さん' : ''}${SYNC.queue.length ? `・未送信 ${SYNC.queue.length}件` : ''}`;
 }
 function showSync(msg) {
@@ -730,7 +747,7 @@ function showSync(msg) {
 }
 function openSync() {
   mbox.innerHTML = `<h3>2人で共有する（同期の設定）</h3>
-  <div class="sub">Googleスプレッドシートを本部にして、候補者・地盤・声・AIの見立て・SNSの記録を共有します。本部の「メンバー」に載っている人は、全員が見られます。</div>
+  <div class="sub">Googleスプレッドシートを本部にして、候補者・地盤・声・AIの見立て・SNS・ポスティングの記録を共有します。本部の「メンバー」に載っている人は、全員が見られます。</div>
   <label style="display:block;margin-top:8px;font-weight:bold">ウェブアプリのURL</label>
   <textarea id="sU" rows="2" placeholder="https://script.google.com/macros/s/…/exec">${esc(SYNC.url)}</textarea>
   <label style="display:block;margin-top:8px;font-weight:bold">名前（シート「メンバー」と同じ）</label>
@@ -748,7 +765,7 @@ function openSync() {
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return alert('URLは https://script.google.com/… で始まるものを貼ってください');
     if (!name || !key) return alert('名前と合言葉を入れてください');
     const first = !SYNC.on, before = { ...SYNC };
-    if (first && !confirm('共有を始めます。候補者と地盤は本部のデータに合わせ、この端末で入れた声・AIの見立て・SNSの記録は本部に足します。よろしいですか？')) return;
+    if (first && !confirm('共有を始めます。候補者と地盤は本部のデータに合わせ、この端末で入れた声・AIの見立て・SNS・ポスティングの記録は本部に足します。よろしいですか？')) return;
     Object.assign(SYNC, { url, name, key, err: '' });
     if (first) try { await joinHub(); SYNC.on = SYNC.moved = true; document.getElementById('note')?.remove(); } catch (e) { Object.assign(SYNC, before, { url, name, key }); saveSync(); return alert(ERR[e.message] || 'つながりません（電波・URLを確認）'); }
     saveSync();
@@ -808,7 +825,7 @@ function renderEdit() {
 function openEdit(i) { if (!canEdit()) return alert('閲覧のみの設定です。編集はできません'); editI = i; draft = (J[D[i].n] || []).map(e => ({ ...e })); renderEdit(); modal.classList.add('open'); }
 function openData() {
   mbox.innerHTML = `<h3>控えと引っ越し</h3>
-  <div class="sub">候補者・地盤・声・AIの見立て・SNSの記録を、まとめて文字で控えます。「田原 声の地図」から移すときは、あちらの一覧にある「引っ越し用にコピー」を押し、下の文字を全部消してから貼り付けて読み込んでください。陣営の内部情報なので、送る相手に気を付けてください。</div>
+  <div class="sub">候補者・地盤・声・AIの見立て・SNS・ポスティングの記録を、まとめて文字で控えます。「田原 声の地図」から移すときは、あちらの一覧にある「引っ越し用にコピー」を押し、下の文字を全部消してから貼り付けて読み込んでください。陣営の内部情報なので、送る相手に気を付けてください。</div>
   <textarea id="dataT" rows="6">${esc(JSON.stringify({ j: J, people: PEOPLE, koe: K }))}</textarea>
   <div class="acts"><button id="copyD">コピー</button><button id="loadD">貼り付けた内容を読み込む</button></div>
   <div class="acts"><button id="syncD" style="background:#e6fcf5;color:#087f5b">2人で共有する（同期の設定）</button></div>
@@ -820,7 +837,7 @@ function openData() {
   document.getElementById('loadD').onclick = () => {
     let o; try { o = JSON.parse(ta.value); if (!(o.j && o.people) && !(o.app === 'koe-map' && o.koe)) throw 0; } catch (e) { return alert('読み込めませんでした。コピーした文字をそのまま貼り付けてください'); }
     const n = c => Object.keys((o.koe || {})[c] || {}).length;
-    if (!confirm(`声${n('voices')}件・AIの見立て${n('looks')}件・SNS投稿${n('posts')}件が入っています。${o.j ? '地盤は貼り付けた内容に置き換わり、' : '地盤は変えません。'}候補者と声などは足りないものだけ足します。${SYNC.on ? '共有している相手にも反映されます。' : ''}よろしいですか？`)) return;
+    if (!confirm(`声${n('voices')}件・AIの見立て${n('looks')}件・SNS投稿${n('posts')}件・ポスティング${n('flyers')}件が入っています。${o.j ? '地盤は貼り付けた内容に置き換わり、' : '地盤は変えません。'}候補者と声などは足りないものだけ足します。${SYNC.on ? '共有している相手にも反映されます。' : ''}よろしいですか？`)) return;
     const j = o.j ? fold(o.j) : J, ops = mergeOps(o, { people: PEOPLE, koe: K });
     D.forEach(d => { if (JSON.stringify(j[d.n]) !== JSON.stringify(J[d.n])) ops.push({ t: 'set', d: d.n, es: j[d.n] }); });
     try { commit(ops); } catch (e) { return alert(ERR[e.message] || 'この端末では保存できませんでした'); }
@@ -865,7 +882,7 @@ const compare=g=>cands.map(c=>{const l=g.filter(v=>v.cand===c.id);return{c,n:wei
  return`<div class="cmp"><b>${esc(c.name)}</b><span class="meta">${n<NEED?`<span class="tag u">情報不足</span>`:''}${n}か所</span>${n<NEED?'':`<div class="bar">${k.map(x=>`<i class="${x[1]}" style="width:${x[2]/t*100}%"></i>`).join('')}</div>`}<span class="meta" style="grid-column:1/-1">${k.map(x=>x[0]+x[2]).join('・')}</span></div>`}).join('');
 const tie=(c,a)=>c.home===a?'地元':c.areas.includes(a)?'地盤':'';
 // 地区から入る簡単入力。地元・地盤の候補者、次にこの地区で声のある候補者を先に出す。
-function quick(){const on=!!sel;$('fq').hidden=!on;if(!on)return;$('qh').textContent=sel+'の候補者への声';
+function quick(){const on=!!sel&&mode!=='post';$('fq').hidden=!on;if(!on)return;$('qh').textContent=sel+'の候補者への声';
  const here=c=>c.areas.includes(sel)?2:voices.some(v=>v.area===sel&&v.cand===c.id)?1:0,o=[...cands].sort((a,b)=>here(b)-here(a)),near=o.filter(here),show=qall||!near.length?o:o.filter(c=>here(c)||c.id===qc);
  $('qc').innerHTML=show.map(c=>`<button type="button" data-k="${esc(c.id)}" aria-pressed="${c.id===qc}">${esc(c.name)}${tie(c,sel)?` <small style="display:inline">${tie(c,sel)}</small>`:''}</button>`).join('')+(show.length<o.length?`<button type="button" data-all>ほかの候補者（${o.length-show.length}人）</button>`:'')||'<span class="meta">候補者タブで先に登録してください</span>';
  for(const b of $('qs').children)b.setAttribute('aria-pressed',b.dataset.r===qs);
@@ -954,12 +971,13 @@ const lvRow=x=>`<div class="lv" data-lc="${esc(x.c)}"><b>${esc(cname(x.c))}</b><
 const readLv=()=>[...root.querySelectorAll('#a-lv [data-lc]')].map(d=>({c:d.dataset.lc,n:+d.querySelector('select').value,why:d.querySelector('input').value.trim()}));
 const stash=()=>{if(aiP)aiD[aiP]={q:$('a-q').value,a:$('a-in').value,chk:$('a-chk').hidden?null:{sum:$('a-sum').value,need:$('a-need').value,lv:readLv()}}};
 const showChk=c=>{$('a-chk').hidden=!c;$('a-sum').value=c?.sum||'';$('a-need').value=c?.need||'';$('a-lv').innerHTML=(c?.lv||[]).filter(x=>cname(x.c)).map(lvRow).join('')};
-function aiPane(){const on=!!sel;$('ai').hidden=!on;if(!on||aiP===sel)return;stash();aiP=sel;const d=aiD[sel]||{};$('aih').textContent=sel+'の情勢をAIに聞く';$('a-q').value=d.q||'';$('a-in').value=d.a||'';$('a-msg').textContent='';$('a-pre').open=false;showChk(d.chk)}
+function aiPane(){const on=!!sel&&mode!=='post';$('ai').hidden=!on;if(!on||aiP===sel)return;stash();aiP=sel;const d=aiD[sel]||{};$('aih').textContent=sel+'の情勢をAIに聞く';$('a-q').value=d.q||'';$('a-in').value=d.a||'';$('a-msg').textContent='';$('a-pre').open=false;showChk(d.chk)}
 const lookHtml=a=>{const h=look(a),l=h[0];if(!l)return'';const nw=voices.filter(v=>v.area===a&&(v.at||0)>l.at).length;
  return`<div class="box"><span class="tag">AIの見立て</span><span class="meta">${esc(day(new Date(l.at)))}に確定</span>${nw?`<p class="meta" style="color:var(--hot)">確定した後に新しい声が${nw}件あります。聞き直すと最新になります。</p>`:''}<p style="white-space:pre-wrap;margin-top:6px">${esc(l.sum)}</p>${(l.lv||[]).filter(x=>cname(x.c)).sort((x,y)=>y.n-x.n).map(x=>`<p style="margin-top:8px"><b>${esc(cname(x.c))}</b>　${LV[x.n]||LV[0]}${x.why?`<br><span class="meta">${esc(x.why)}</span>`:''}</p>`).join('')}${l.need?`<p style="margin-top:8px"><b>足りない情報</b><br><span style="white-space:pre-wrap">${esc(l.need)}</span></p>`:''}<p class="meta" style="margin-top:8px">声の件数や色の濃さには数えていません。${h.length>1?`前の見立てが${h.length-1}件残っています。`:''}</p><button data-ld="${esc(l.id)}" style="margin-top:8px">この見立てを削除</button></div>`};
 // 地図の1投票区分の色と文字。s は並べ替え用の大きさ
-const LAY={koe:'v',move:'m',look:'s',sns:'n'};
-function cell(a){const L=LAY[mode],vs=filt(L==='m').filter(v=>v.area===a),f=$('fc').value;
+const LAY={post:'p',koe:'v',move:'m',look:'s',sns:'n'};
+function cell(a){const L=LAY[mode];if(L==='p'){const l=fpick().filter(x=>x.area===a),n=fsum(l),p=cover(l,hhOf(a));return{bg:`rgb(${n?fcol(Math.max(1,p)):fcol(0)})`,s:n?p+1e-6*n:-1,tx:n?`${n.toLocaleString()}枚・${p}%`:''}}
+ const vs=filt(L==='m').filter(v=>v.area===a),f=$('fc').value;
  if(L==='s'){const l=look(a)[0],w=lead(l),x=f?(l?.lv||[]).find(e=>e.c===f):null,n=f?(x?.n||0):w.m;
   return{bg:`rgb(${[[238,243,242],[216,208,240],[150,128,208],[78,48,150]][n]})`,s:l?n+.5:0,tx:!l?'':f?(x?LS[x.n]:'—'):!w.m?'不明':w.w.length>1?'競合':short(w.w[0].c)+' '+LS[w.m]}}
  if(L==='m'){const x=diff(vs.filter(v=>v.hit!=='知られていなかった')),on=x.a+x.b>0,n=Math.min(1,Math.abs(x.d)/4),c=!on?[238,243,242]:x.d>0?mix([255,226,214],[197,49,26],n):x.d<0?mix([215,230,248],[31,95,174],n):[205,214,216];
@@ -967,17 +985,21 @@ function cell(a){const L=LAY[mode],vs=filt(L==='m').filter(v=>v.area===a),f=$('f
  if(L==='n'){const g=vs.filter(reach),w=weigh(g);return{bg:heat(w.s),s:w.s,tx:g.length?w.src+'か所':''}}
  const t=byTopic(vs)[0];return{bg:heat(t?.s||0),s:t?.s||0,rumor:vs.length>0&&vs.every(v=>v.kind==='噂'),tx:!t?'':f&&weigh(vs).src<NEED?'不足':t.src+'か所'}}
 const bar=(l,c,r)=>`<div class="bar" style="width:100%;background:linear-gradient(90deg,${c})"></div><div class="ends"><span>${l}</span><span>${r}</span></div>`;
-const KEYS={v:bar('1か所','#fff4c4,#f6b214,#b92812','5か所以上')+'<div style="color:#777">数字は、同じ話題が届いた違う出どころの数。点線は噂だけ</div>',m:bar('減','#1f5fae,#d7e6f8,#cdd6d8,#ffe2d6,#c5311a','増')+'<div style="color:#777">声を聞いた出どころの数を、直近7日と前の7日で比べた差</div>',s:bar('弱','#d8d0f0,#9680d0,#4e3096','強')+'<div style="color:#777">影響力が一番強いと確定した候補者。得票の予測ではありません</div>',n:bar('1か所','#fff4c4,#f6b214,#b92812','5か所以上')+'<div style="color:#777">SNSや動画を見た、話題にしたと市内で聞いた出どころの数</div>'};
+const KEYS={p:bar('少し','#d3f0e0,#5cb88c,#095c42','全世帯分')+'<div style="color:#777">枚数÷世帯数の目安。灰色はまだ配っていない投票区</div>',v:bar('1か所','#fff4c4,#f6b214,#b92812','5か所以上')+'<div style="color:#777">数字は、同じ話題が届いた違う出どころの数。点線は噂だけ</div>',m:bar('減','#1f5fae,#d7e6f8,#cdd6d8,#ffe2d6,#c5311a','増')+'<div style="color:#777">声を聞いた出どころの数を、直近7日と前の7日で比べた差</div>',s:bar('弱','#d8d0f0,#9680d0,#4e3096','強')+'<div style="color:#777">影響力が一番強いと確定した候補者。得票の予測ではありません</div>',n:bar('1か所','#fff4c4,#f6b214,#b92812','5か所以上')+'<div style="color:#777">SNSや動画を見た、話題にしたと市内で聞いた出どころの数</div>'};
 let lopen=false;
-function legend(el,M){const L=LAY[mode];el.innerHTML=`<b class="lh">${esc(M.name)}</b>${KEYS[L]}<details ${lopen?'open':''}><summary>しぼり込み${['fk','fc','fp'].some(i=>$(i).value)?'（使用中）':''}</summary>`+[['fk','種類'],['fc','候補者'],['fp','期間']].filter(([i])=>!(L==='m'&&i==='fp')&&!(L==='s'&&i!=='fc')).map(([i,n])=>`<label class="fl">${n}<select data-f="${i}">${$(i).innerHTML}</select></label>`).join('')+'</details>';el.querySelector('details').ontoggle=e=>lopen=e.target.open;
+function legend(el,M){const L=LAY[mode];
+ if(L==='p'){const l=fpick();el.innerHTML=`<b class="lh">${esc(M.name)}</b><div style="font-size:14px;margin-top:3px">合計 <b>${fsum(l).toLocaleString()}枚</b>・${new Set(l.filter(x=>x.n).map(x=>x.area)).size}投票区</div>${KEYS.p}${$('ff').options.length>2?`<label class="fl">チラシ<select data-ff>${$('ff').innerHTML}</select></label>`:''}<div class="lbtn"><button data-post="">枚数を記録</button><button data-postlist>一覧を見る</button></div><div id="syncLine" style="margin-top:6px;font-size:11px" onclick="openSync()"></div>`;const x=el.querySelector('[data-ff]');if(x){x.value=$('ff').value;x.onchange=()=>{$('ff').value=x.value;draw();setMode(mode)}}return}
+ el.innerHTML=`<b class="lh">${esc(M.name)}</b>${KEYS[L]}<details ${lopen?'open':''}><summary>しぼり込み${['fk','fc','fp'].some(i=>$(i).value)?'（使用中）':''}</summary>`+[['fk','種類'],['fc','候補者'],['fp','期間']].filter(([i])=>!(L==='m'&&i==='fp')&&!(L==='s'&&i!=='fc')).map(([i,n])=>`<label class="fl">${n}<select data-f="${i}">${$(i).innerHTML}</select></label>`).join('')+'</details>';el.querySelector('details').ontoggle=e=>lopen=e.target.open;
  el.querySelectorAll('[data-f]').forEach(x=>{x.value=$(x.dataset.f).value;x.onchange=()=>{$(x.dataset.f).value=x.value;draw();setMode(mode)}})}
 // 地図のふきだしに出す要約
-function brief(a){const g=voices.filter(v=>v.area===a),t=byTopic(g),l=look(a)[0],x=diff(g.filter(v=>v.hit!=='知られていなかった'));
+function brief(a){if(mode==='post'){const l=flyers.filter(x=>x.area===a),h=hhOf(a),n=fsum(l),done=(TOWNS[a]||[]).filter(([t])=>l.some(x=>x.town===t&&x.n));
+ return`<div class="jb" style="border:0;margin:0;padding:0 0 6px"><b>${esc(a)}のポスティング</b> ${n?`${n.toLocaleString()}枚・約${cover(l,h)}%（${h.toLocaleString()}世帯）<br>${[...group(l,x=>x.town||'地区の指定なし')].map(([t,g])=>`・${esc(t)} ${fsum(g).toLocaleString()}枚`).join('<br>')}${done.length<(TOWNS[a]||[]).length?`<br><span style="color:#888">まだ：${TOWNS[a].filter(t=>!done.includes(t)).map(t=>esc(t[0])).join('、')}</span>`:''}`:`まだ記録がありません（${h.toLocaleString()}世帯）`}<br><button data-post="${esc(a)}">枚数を記録</button> <button data-area="${esc(a)}">地区ごとに見る</button></div>`}
+ const g=voices.filter(v=>v.area===a),t=byTopic(g),l=look(a)[0],x=diff(g.filter(v=>v.hit!=='知られていなかった'));
  return`<div class="jb" style="border:0;margin:0;padding:0 0 6px"><b>${esc(a)}に届いた声</b> ${g.length?`違う出どころ${weigh(g).src}か所・${g.length}件 ${x.a+x.b?`<br>前の7日${x.b}か所 → 直近7日${x.a}か所`:''}${t.slice(0,3).map(y=>`<br>・${esc(y.t)}（${y.src}か所${y.g.every(v=>v.kind==='噂')?'、噂・未確認':''}）`).join('')}`:'まだ記録がありません'}${l?`<br><b style="font-size:13px">AIの見立て</b> ${esc((l.sum||'').slice(0,90))}${(l.sum||'').length>90?'…':''}`:''}<br><button data-area="${esc(a)}">声を入れる・情勢を見る</button></div>`}
 function draw(){
- $('scr').hidden=view==='map';if(view==='area'){quick();aiPane()}if(view==='sns')snsDraw();
- for(const v of['area','list','sns','cand'])$('v-'+v).hidden=v!==view;
- document.querySelectorAll('#nav [data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===(view==='area'?'map':view)));
+ $('scr').hidden=view==='map';if(view==='area'){quick();aiPane()}if(view==='sns')snsDraw();if(view==='post')flyDraw();
+ for(const v of['area','list','sns','cand','post'])$('v-'+v).hidden=v!==view;
+ document.querySelectorAll('#nav [data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===(['area','post'].includes(view)?'map':view)));
  const left=Math.round((new Date(2027,0,31)-new Date(day()+'T00:00'))/864e5);
  $('days').innerHTML=left>0?`投票まで<b>${left}日</b>`:left===0?'<b>今日が投票日</b>':'';status();
  const vs=filt();
@@ -988,7 +1010,7 @@ function draw(){
  $('recs').hidden=!!topic;
  const p=P.find(x=>x[0]===sel);
  if(p){const g=voices.filter(v=>v.area===sel),s=(h,f)=>{const t=byTopic(g.filter(f));return t.length?`<h3>${h}</h3>${t.map(trow).join('')}`:''},h=cands.filter(c=>c.areas.includes(sel)),cp=compare(g);
-  $('area').innerHTML=`<h2>${p[0]}投票区</h2><p class="meta">投票所：${esc(p[1])}<br>区域：${esc(p[2])}</p><p class="meta">2023年市議選：投票率${pct(p).toFixed(2)}%、有権者${p[3].toLocaleString()}人${sel==='野田'?'（当時の野田と野田第2の合計）':''}</p>${lookHtml(sel)}${h.length?`<h3>この地区が地元・地盤の候補者</h3>${h.map(c=>`<button class="row" data-c="${esc(c.id)}"><b>${esc(c.name)}</b> <span class="meta">${esc(c.st)}・${tie(c,sel)}</span></button>`).join('')}`:''}${cp?`<h3>候補者への声の比較</h3><p class="meta">違う出どころの数です。${NEED}か所に満たない候補者は「情報不足」とします。得票の予測ではありません。</p>${cp}`:''}${s('公表情報',v=>v.kind==='公表情報')}${s('意見・反応',v=>v.kind!=='噂'&&v.kind!=='公表情報')}${s('噂（未確認）',v=>v.kind==='噂')}${g.length?'':'<p style="margin-top:14px">この投票区の記録はまだありません。</p>'}<button class="go" data-add style="margin-top:14px">${p[0]}の声をくわしく記録する</button>`}
+  $('area').innerHTML=`<h2>${p[0]}投票区</h2><p class="meta">投票所：${esc(p[1])}<br>区域：${esc(p[2])}</p><p class="meta">2023年市議選：投票率${pct(p).toFixed(2)}%、有権者${p[3].toLocaleString()}人${sel==='野田'?'（当時の野田と野田第2の合計）':''}</p>${flyArea(sel)}${lookHtml(sel)}${h.length?`<h3>この地区が地元・地盤の候補者</h3>${h.map(c=>`<button class="row" data-c="${esc(c.id)}"><b>${esc(c.name)}</b> <span class="meta">${esc(c.st)}・${tie(c,sel)}</span></button>`).join('')}`:''}${cp?`<h3>候補者への声の比較</h3><p class="meta">違う出どころの数です。${NEED}か所に満たない候補者は「情報不足」とします。得票の予測ではありません。</p>${cp}`:''}${s('公表情報',v=>v.kind==='公表情報')}${s('意見・反応',v=>v.kind!=='噂'&&v.kind!=='公表情報')}${s('噂（未確認）',v=>v.kind==='噂')}${g.length?'':'<p style="margin-top:14px">この投票区の声の記録はまだありません。</p>'}<button class="go" data-add style="margin-top:14px">${p[0]}の声をくわしく記録する</button>`}
  const q=norm($('q').value),F=newest(filt().filter(v=>!q||norm([v.topic,v.text,v.area,v.src,v.kind,cname(v.cand)].join()).includes(q)));
  $('list').innerHTML=F.slice(0,limitN).map(vrow).join('')+(F.length>limitN?'<button data-more style="margin-top:12px">さらに表示</button>':'')||`<p style="margin-top:16px">記録がありません。</p>`;
  $('cands').innerHTML=cands.map(c=>{const g=voices.filter(v=>v.cand===c.id),a=[...group(g,v=>v.area)].sort((x,y)=>y[1].length-x[1].length);
@@ -997,9 +1019,34 @@ function draw(){
 }
 const status=()=>{$('st').textContent=syncText()};
 function opts(){for(const[i,l]of[['fc','全員'],['i-cand','なし'],['sc2','全員'],['p-cand','なし']]){const o=$(i).value;$(i).innerHTML=`<option value="">${l}</option>`+cands.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');$(i).value=o;if($(i).selectedIndex<0)$(i).value=''}
+ const o=$('ff').value,fs=[...new Set(flyers.map(x=>x.flyer||''))];$('ff').innerHTML='<option value="">すべてのチラシ</option>'+fs.map(x=>`<option value="f:${esc(x)}">${esc(x||'名前なし')}</option>`).join('');$('ff').value=o;if($('ff').selectedIndex<0)$('ff').value='';$('flys').innerHTML=fs.filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('');
  $('srcs').innerHTML=[...new Set(voices.flatMap(v=>[v.src,v.org]).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('')}
+// ---- ポスティング。チラシごとに 枚数÷世帯数 を出し、色は一番行き渡ったチラシで決める。2種類を配っても足し合わせて濃くしない ----
+let flyers=[],editF=null;
+const fsum=l=>l.reduce((n,x)=>n+(x.n||0),0),hhOf=a=>(TOWNS[a]||[]).reduce((n,t)=>n+t[1],0),pc=(n,h)=>h?Math.round(n/h*100):0;
+const fpick=()=>{const f=$('ff').value;return f?flyers.filter(x=>'f:'+x.flyer===f):flyers};
+const cover=(l,h)=>pc(Math.max(0,...[...group(l,x=>norm(x.flyer)).values()].map(fsum)),h);
+const fcol=p=>p<=0?[238,243,242]:p<50?mix([211,240,224],[92,184,140],p/50):mix([92,184,140],[9,92,66],Math.min(1,(p-50)/50));
+const frow=x=>`<button class="row" data-fe="${esc(x.id)}"><span class="n" style="color:inherit">${(x.n||0).toLocaleString()}枚</span><b>${esc(x.area)}${x.town?'・'+esc(x.town):''}</b><br><span class="meta">${esc(x.date)}${x.flyer?'・'+esc(x.flyer):''}${x.who?'・'+esc(x.who):''}${x.memo?'<br>'+esc(x.memo):''}</span></button>`;
+const fbar=(name,l,h,attr)=>{const n=fsum(l),p=cover(l,h);return`<${attr?'button':'div'} class="row" ${attr||''}><span class="meta" style="float:inline-end">${n?`<b>${n.toLocaleString()}枚</b>${h?`・${p}%`:''}`:'まだ'}</span><b>${esc(name)}</b>${h?` <span class="meta">${h.toLocaleString()}世帯</span>`:''}<span style="display:block;height:8px;margin-top:6px;border-radius:3px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100,p)}%;background:rgb(${fcol(p)})"></i></span></${attr?'button':'div'}>`};
+// 投票区の中を地区ごとに見る。地区を選ばずに入れた分と、一覧にない地区名も落とさずに出す
+function townRows(a,l){const known=TOWNS[a]||[],k=known.map(([t,h])=>fbar(t,l.filter(x=>x.town===t),h,`data-fadd="${esc(a)}" data-ft="${esc(t)}"`)),o=[...group(l.filter(x=>!known.some(t=>t[0]===x.town)),x=>x.town||'')];return k.join('')+o.map(([t,g])=>fbar(t||'地区の指定なし',g,0)).join('')}
+function flyDraw(){const l=fpick(),by=P.map(p=>[p[0],l.filter(x=>x.area===p[0])]),on=by.filter(x=>fsum(x[1])).sort((a,b)=>fsum(b[1])-fsum(a[1])),off=by.filter(x=>!fsum(x[1])),fs=[...group(l,x=>x.flyer||'名前なし')];
+ $('fly').innerHTML=`<div class="per"><div><span class="meta">配った枚数</span><br><strong>${fsum(l).toLocaleString()}</strong>枚</div><div><span class="meta">配った投票区</span><br><strong>${on.length}</strong>／${P.length}</div><div><span class="meta">配った地区</span><br><strong>${new Set(l.filter(x=>x.town&&x.n).map(x=>x.area+'/'+x.town)).size}</strong>／${Object.values(TOWNS).flat().length}</div></div>
+ ${fs.length>1?`<h3>チラシごと</h3>${fs.map(([n,g])=>`<p>${esc(n)}：<b>${fsum(g).toLocaleString()}枚</b></p>`).join('')}`:''}
+ ${on.length?`<h3>配った投票区</h3>${on.map(([a,g])=>fbar(a,g,hhOf(a),`data-fa="${esc(a)}"`)).join('')}`:'<p style="margin-top:14px">まだ記録がありません。</p>'}
+ ${on.length&&off.length?`<h3>まだの投票区</h3><p>${off.map(x=>esc(x[0])).join('、')}</p>`:''}
+ <p class="meta" style="margin-top:12px">％は、枚数÷世帯数（2026年10月末）です。チラシが2種類以上あるときは、一番多く配ったチラシで出します。寮やアパートの単身世帯も数えるため、実際に届いた割合とは違います。</p>
+ ${l.length?`<h3>記録</h3>${newest(l).slice(0,300).map(frow).join('')}`:''}`}
+const flyArea=a=>{const l=flyers.filter(x=>x.area===a),n=fsum(l),h=hhOf(a);return`<details class="box" ${mode==='post'?'open':''}><summary style="cursor:pointer"><b>ポスティング</b>　${n?`${n.toLocaleString()}枚・${cover(l,h)}%`:'まだ記録なし'}</summary><p class="meta">地区を押すと、枚数を記録できます。％は枚数÷世帯数の目安です。</p>${townRows(a,l)}${l.length?`<h3>記録</h3>${newest(l).map(frow).join('')}`:''}</details>`};
+function ftowns(t){const a=$('f-area').value;$('f-town').innerHTML='<option value="">指定なし</option>'+(TOWNS[a]||[]).map(([n,h])=>`<option value="${esc(n)}">${esc(n)}（${h}世帯）</option>`).join('');t=t||'';if(![...$('f-town').options].some(o=>o.value===t))$('f-town').add(new Option(t,t));$('f-town').value=t;fhint()}
+function fhint(){const a=$('f-area').value,t=$('f-town').value,f=norm($('f-flyer').value),h=t?(TOWNS[a]||[]).find(x=>x[0]===t)?.[1]||0:hhOf(a),was=fsum(flyers.filter(x=>x.area===a&&(!t||x.town===t)&&norm(x.flyer)===f&&x.id!==editF)),n=num($('f-n').value)||0;
+ $('f-hint').textContent=h?`${t||a+'投票区全体'}は${h.toLocaleString()}世帯。このチラシは${was?`これまで${was.toLocaleString()}枚、`:''}${n?`今回を入れて約${pc(was+n,h)}%`:was?`約${pc(was,h)}%`:'まだ配っていません'}`:''}
+function openF(x,a,t){editF=x?.id||null;const l=[...flyers].sort((p,q)=>(q.at||0)-(p.at||0))[0];$('dfh').textContent=x?'ポスティングの記録を直す':'ポスティングを記録';
+ $('f-area').value=x?.area||a||P[0][0];$('f-n').value=x?.n??'';$('f-date').value=x?.date||day();$('f-who').value=x?x.who||'':l?.who||SYNC.name||'';$('f-flyer').value=x?x.flyer||'':l?.flyer||'';$('f-memo').value=x?.memo||'';
+ ftowns(x?x.town:t);$('fdel').hidden=!x;$('fnx').hidden=!!x;$('ef').textContent='';if(!$('df').open)$('df').showModal();$('df').scrollTop=0}
 const list=c=>Object.entries(K[c]).map(([id,d])=>({...d,id}));
-function refresh(){voices=list('voices');looks=list('looks');posts=list('posts');cands=PEOPLE.map(p=>({id:p.id,name:p.n,st:p.t,run:p.st||'未確認',g:p.g,comp:p.comp,home:p.home,pol:p.pol,ref:p.ref,areas:[...new Set([p.home,...DISTRICTS.filter(d=>(J[d.n]||[]).some(e=>e.who===p.n)).map(d=>d.n)].filter(Boolean))]}));if(!cands.some(c=>c.id===qc))qc='';opts();draw()}
+function refresh(){voices=list('voices');looks=list('looks');posts=list('posts');flyers=list('flyers');cands=PEOPLE.map(p=>({id:p.id,name:p.n,st:p.t,run:p.st||'未確認',g:p.g,comp:p.comp,home:p.home,pol:p.pol,ref:p.ref,areas:[...new Set([p.home,...DISTRICTS.filter(d=>(J[d.n]||[]).some(e=>e.who===p.n)).map(d=>d.n)].filter(Boolean))]}));if(!cands.some(c=>c.id===qc))qc='';opts();draw()}
 function sug(){const q=norm($('i-topic').value),a=$('i-area').value,t=byTopic(voices).filter(t=>t.k!==q&&(!q||t.k.includes(q)||[...q].filter(c=>t.k.includes(c)).length>=Math.max(2,q.length*.6)));t.sort((x,y)=>y.g.some(v=>v.area===a)-x.g.some(v=>v.area===a));
  $('sug').innerHTML=t.length?'<span class="meta" style="width:100%">これまでの話題</span>'+t.slice(0,6).map(x=>`<button type="button" data-s="${esc(x.t)}">${esc(x.t)}</button>`).join(''):''}
 const vals=()=>Object.fromEntries(V.map(k=>[k,$('i-'+k).value.trim()]));
@@ -1018,6 +1065,13 @@ $('fv').onsubmit=async e=>{e.preventDefault();const o=vals();if(!norm(o.topic)){
  const old=voices.find(v=>v.id===editV);o.at=old?.at||Date.now();if(old?.post){o.post=old.post;o.hit=old.hit}const ref=editV?db.collection('voices').doc(editV):db.collection('voices').doc();
  if(await put('sv','ev',()=>ref.set(o))){if(!editV)try{localStorage.removeItem('koe-draft')}catch{}$('dv').close();fill({});say('保存しました');draw()}};
 $('dvd').onclick=async()=>{const v=voices.find(x=>x.id===editV);if(v&&await put('dvd','ev',()=>db.collection('voices').doc(v.id).delete())){$('dv').close();say('削除しました',()=>db.collection('voices').doc(v.id).set(strip(v)).catch(()=>say('元に戻せませんでした')))}};
+$('f-area').onchange=()=>ftowns();$('f-town').onchange=$('f-n').oninput=$('f-flyer').oninput=fhint;$('ff').onchange=()=>{draw();setMode(mode)};
+$('ff1').onsubmit=async e=>{e.preventDefault();const next=e.submitter?.id==='fnx',n=num($('f-n').value),old=flyers.find(x=>x.id===editF);if(!Number.isInteger(n)||n<1){$('ef').textContent='枚数は「120」のように数字で入れてください。';return}
+ const fl=$('f-flyer').value.trim(),same=flyers.find(x=>norm(x.flyer)===norm(fl)&&x.id!==editF),o={date:$('f-date').value||day(),area:$('f-area').value,town:$('f-town').value,n,flyer:same?same.flyer||'':fl,who:$('f-who').value.trim(),memo:$('f-memo').value.trim(),at:old?.at||Date.now()},ref=editF?db.collection('flyers').doc(editF):db.collection('flyers').doc();
+ if(await put(next?'fnx':'fsv','ef',()=>ref.set(o))){setMode(mode);say(`${o.area}${o.town?'・'+o.town:''}に${n.toLocaleString()}枚を保存しました`,old?null:()=>ref.delete().then(()=>setMode(mode),()=>say('元に戻せませんでした')));
+  if(!next)return $('df').close();const s=$('f-town');s.selectedIndex=s.selectedIndex&&s.selectedIndex<s.options.length-1?s.selectedIndex+1:0;$('f-n').value=$('f-memo').value='';fhint();$('ef').textContent=`${o.town||o.area}の${n.toLocaleString()}枚を保存しました。続けて入れられます。`;$('f-n').focus()}};
+$('fdel').onclick=async()=>{const x=flyers.find(p=>p.id===editF);if(x&&await put('fdel','ef',()=>db.collection('flyers').doc(x.id).delete())){$('df').close();setMode(mode);say('削除しました',()=>db.collection('flyers').doc(x.id).set(strip(x)).then(()=>setMode(mode),()=>say('元に戻せませんでした')))}};
+$('fcsv').onclick=()=>save(newest(flyers).map(x=>({配った日:x.date,投票区:x.area,地区:x.town,枚数:x.n,チラシ:x.flyer,配った人:x.who,メモ:x.memo})),'posting');
 $('p-url').oninput=()=>{const l=link($('p-url').value);if(l)$('p-media').value=l.m};$('sc2').onchange=()=>{pid=null;draw()};
 $('fp1').onsubmit=async e=>{e.preventDefault();const raw=$('p-url').value.trim(),l=raw?link(raw):null,o=nums('p'),old=posts.find(p=>p.id===editP);if(raw&&!l){$('ep').textContent='リンクの形が正しくないようです。';return}if(!o){$('ep').textContent='数字は「1200」や「1.2万」の形で入れてください。';return}
  const dup=l&&posts.find(p=>p.key===l.k&&p.id!==editP);if(dup){pid=dup.id;const keepN=PF.dp.slice(6,10).map(i=>$(i).value);$('dp').close();view='sns';draw();openN();PF.dn.forEach((i,j)=>$(i).value=keepN[j]);$('en').textContent='この投稿は登録済みです。数字だけ追記できます。';return}
@@ -1055,12 +1109,13 @@ root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  if('map'in d)go('map');else if('sync'in d)openSync();else if('data'in d)openData();
  else if(d.t!==undefined){topic=d.t;view='list';draw();top()}else if('back'in d){topic=null;draw();top()}
  else if(d.e){const v=voices.find(x=>x.id===d.e);v&&openV(v)}else if(d.c)openC(d.c);
+ else if('fadd'in d)openF(null,d.fadd||'',d.ft);else if(d.fe){const x=flyers.find(y=>y.id===d.fe);x&&openF(x)}else if(d.fa)openArea(d.fa);
  else if('add'in d)openV();else if(b.id==='addC')openC();
  else if(d.k){$('eq').textContent='';qc=qc===d.k?'':d.k;quick()}else if(d.r){$('eq').textContent='';qs=qs===d.r?'':d.r;quick()}else if('all'in d){qall=true;quick()}else if(d.src!==undefined)$('q-src').value=d.src
  else if(d.ma){setMode('move');openArea(d.ma)}else if(d.p){pid=d.p;draw();top()}else if('pb'in d){pid=null;draw()}else if('pn'in d)openN();else if('pl'in d)openL();else if('pe'in d)openP(posts.find(p=>p.id===pid));else if(b.id==='addP')openP()
  else if(d.ld){const l=looks.find(x=>x.id===d.ld);if(l)db.collection('looks').doc(l.id).delete().then(()=>say('見立てを削除しました',()=>db.collection('looks').doc(l.id).set(strip(l)).catch(()=>say('元に戻せませんでした'))),()=>say('削除できませんでした'))}
  else if('more'in d){limitN+=100;draw()}else if(d.s!==undefined){$('i-topic').value=d.s;keep();sug()}else if('x'in d)b.closest('dialog').close();else if(b.id==='mgb')merge()});
-document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.v?go(b.dataset.v):openV()};
+document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.v?go(b.dataset.v):view==='post'||view==='map'&&mode==='post'?openF():openV()};
 for(const i of['fk','fc','fp'])$(i).onchange=()=>{draw();setMode(mode)};$('step').onchange=draw;$('q').oninput=()=>{limitN=100;draw()};
 $('fv').addEventListener('input',()=>{$('lo').hidden=$('i-sure').value!=='又聞き';keep();sug()});
 const ROWS=()=>newest(voices).map(v=>({聞いた日:v.date,投票区:v.area,話題:v.topic,種類:v.kind,内容:v.text,出どころ:v.src,聞き方:v.sure,元の出どころ:v.org,反応:v.st,候補者:cname(v.cand),SNS投稿:posts.find(x=>x.id===v.post)?.title||'',届き方:v.hit||''}));
@@ -1069,10 +1124,10 @@ async function save(r,n){if(!r.length)return say('控える記録がまだあり
  if(navigator.maxTouchPoints&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 $('csv').onclick=()=>save(ROWS(),'koe');$('pcsv').onclick=()=>save(posts.flatMap(p=>(p.obs?.length?p.obs:[{}]).map(o=>({投稿日:p.pub||'不明',時期:PER[per(pdate(p))][0],投稿:p.title,媒体:p.media,候補者:cname(p.cand),発信:p.by,リンク:p.url,記録日:o.d,再生:o.v,いいね:o.l,コメント:o.c,様子:o.tone,市内の出どころ:weigh(local(p.id).filter(reach)).src,メモ:p.memo}))),'sns');
-const ao=P.map(p=>`<option>${p[0]}</option>`).join('');$('i-area').innerHTML=`<option>${ALL}</option>`+ao;$('c-home').innerHTML='<option value="">未確認</option>'+ao;$('l-area').innerHTML=$('i-area').innerHTML;
+const ao=P.map(p=>`<option>${p[0]}</option>`).join('');$('i-area').innerHTML=`<option>${ALL}</option>`+ao;$('f-area').innerHTML=ao;$('c-home').innerHTML='<option value="">未確認</option>'+ao;$('l-area').innerHTML=$('i-area').innerHTML;
 // AIに聞きに行って戻ってきたときは、同じ投票区を開く
 try{const o=JSON.parse(localStorage.getItem('koe-ai'));if(o&&Date.now()-o.t<216e5&&P.some(p=>p[0]===o.a)){sel=o.a;view='area';refresh();$('ai').open=true}}catch{}
-return{cell,legend,brief,go,openArea,refresh,status,editCand:id=>openC(id)};
+return{openPost:a=>openF(null,a),cell,legend,brief,go,openArea,refresh,status,editCand:id=>openC(id)};
 })();
 KOE.refresh();
 setMode(Object.keys(K.voices).length ? 'koe' : 'area');
