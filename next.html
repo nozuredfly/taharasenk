@@ -98,7 +98,41 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 #legend label.fl{display:block;margin-top:6px;color:#555}
 #legend label.fl select{display:block;width:100%;margin-top:2px;font-size:16px}
 .leaflet-container{font-family:inherit}
+#sheet{position:fixed;inset:0;z-index:4000;background:#59636d;display:none;flex-direction:column}
+#sheet.open{display:flex}
+#sbar{background:#fff;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#sbar select{font-size:16px;min-height:44px;padding:0 8px;border:1px solid #bbb;border-radius:10px;background:#fff;flex:1 1 130px;min-width:0;max-width:240px}
+#sbar .btn{min-height:44px;box-shadow:none}
+#sbar .btn:disabled{background:#98a4b3}
+#sbar #pClose{background:#eee;color:#333;margin-left:auto}
+#sbar p{margin:0;font-size:12px;color:#555;flex-basis:100%}
+#sview{flex:1;overflow:auto;padding:12px}
+#sfit{margin:auto;overflow:hidden}
+#page{background:#fff;color:#111;display:flex;flex-direction:column;gap:6px;transform-origin:0 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#page header{display:flex;align-items:baseline;gap:14px}
+#page header b{font-size:20px}
+#page header span{font-size:12px;color:#444;margin-left:auto;white-space:nowrap}
+#pmap{flex:1;min-height:0;border:1px solid #999;background:#fff}
+#pmap .dl{font-size:10px;line-height:1.15}
+#pmap .obadge{font-size:8px;padding:0 3px}
+#pmap .cpin{font-size:10px;border-width:1.5px;padding:0 5px 0 3px}
+#pmap .cpin small{font-size:8px}
+#pkey{display:flex;flex-wrap:wrap;gap:3px 16px;align-items:center;font-size:12px}
+#pkey .sw{vertical-align:-2px}
+#pkey .lrow{display:flex;align-items:center;gap:5px}
+#pkey .bar{height:11px;width:220px!important;border-radius:3px}
+#pkey .ends{display:flex;justify-content:space-between;width:220px;margin-top:1px}
+@media print{
+  html,body{height:auto;background:#fff}
+  body.sheet>*:not(#sheet){display:none!important}
+  body.sheet #sheet{position:static;display:block;background:none}
+  body.sheet #sbar{display:none}
+  body.sheet #sview{padding:0;overflow:visible}
+  body.sheet #sfit{width:auto!important;height:auto!important;margin:0;overflow:visible}
+  body.sheet #page{transform:none!important;break-inside:avoid}
+}
 </style>
+<style id="pageSize"></style>
 </head>
 <body>
 <div id="map"></div>
@@ -111,6 +145,7 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 <div id="legend"></div>
 <div id="modal"><div id="mbox"></div></div>
 <div id="fab">
+  <button class="btn" id="printBtn" title="地図を印刷">印刷</button>
   <button class="btn" id="locBtn" title="現在地">現在地</button>
   <button class="btn" id="allBtn" title="市全体">全体</button>
 </div>
@@ -122,6 +157,16 @@ html,body{margin:0;height:100%;font-family:-apple-system,"Hiragino Sans","Noto S
 <div id="koe"></div>
 <nav id="nav"><button data-v="map" aria-current="true">地図</button><button data-v="list">一覧</button><button data-v="sns">動き</button><button data-v="cand">候補者</button><button class="go">記録する</button></nav>
 <div id="msg" role="status" hidden></div>
+<div id="sheet" role="dialog" aria-label="地図の印刷">
+  <div id="sbar">
+    <select id="pArea" aria-label="印刷する範囲"><option value="all">市全体</option><option value="view">今の画面の範囲</option></select>
+    <select id="pDir" aria-label="紙の向き"><option value="l">A4・横</option><option value="p">A4・縦</option></select>
+    <select id="pBase" aria-label="背景の地図"><option value="1">背景の地図あり</option><option value="">色分けだけ</option></select>
+    <button class="btn" id="pClose">閉じる</button><button class="btn" id="pGo">印刷する</button>
+    <p id="pHelp"></p>
+  </div>
+  <div id="sview"><div id="sfit"><div id="page"><header><b id="pTitle"></b><span id="pDate"></span></header><div id="pmap"></div><div id="pkey"></div></div></div></div>
+</div>
 <template id="koeT"><style>
 :host{color-scheme:light;--bg:#fff;--ink:#1c2a33;--sub:#56646e;--line:#d5dbe2;--sea:#2b4c7e;--panel:#f1f4f8;--hot:#b92c14;--btn:#2b4c7e}
 *{box-sizing:border-box;min-width:0}
@@ -548,15 +593,18 @@ function renderList() {
     const right = kc ? esc(kc.tx || '記録なし') : mode === 'region' ? (ind === 'type' ? esc(rv(i, 'type') || '') : fmtI(ind, rv(i, ind))) : mode === 'jiban' ? ((J[d.n] || []).map(e => e.who).join('・') || '空白') : m.key ? (d.v ? m.fmt(d.v[m.key]) : '—') : d.place;
     return `<div class="row" data-i="${i}">${m.key ? `<small style="width:22px;text-align:right">${r + 1}</small>` : ''}<i class="sw" style="background:${sw}"></i><span>${d.n}</span><small>${right}</small></div>`; }).join('');
 }
+// 円グラフを g に描く。z は描く先の地図の縮尺
+function addPies(g, z) {
+  const size = z >= 13.5 ? 54 : z >= 12.5 ? 42 : 32;
+  D.forEach((d, i) => { const sh = shares(i);
+    if (!showPies) { if (isOasis(i)) L.marker(d.c, { icon: L.divIcon({ className: '', html: '<span class="obadge">オアシス</span>', iconSize: [60, 18], iconAnchor: [30, 26] }), interactive: false }).addTo(g); return; }
+    L.marker(d.c, { icon: L.divIcon({ className: '', html: pieSvg(sh, size), iconSize: [size, size], iconAnchor: [size / 2, size + 8] }), interactive: false }).addTo(g);
+    if (isOasis(i)) L.marker(d.c, { icon: L.divIcon({ className: '', html: '<span class="obadge">オアシス</span>', iconSize: [60, 18], iconAnchor: [30, size + 26] }), interactive: false }).addTo(g); });
+}
 function drawPies() {
   pies.clearLayers();
-  const on = mode === 'power' && map.getZoom() >= 11.75;
-  if (!on) { pies.remove(); return; }
-  const z = map.getZoom(), size = z >= 13.5 ? 54 : z >= 12.5 ? 42 : 32;
-  D.forEach((d, i) => { const sh = shares(i);
-    if (!showPies) { if (isOasis(i)) L.marker(d.c, { icon: L.divIcon({ className: '', html: '<span class="obadge">オアシス</span>', iconSize: [60, 18], iconAnchor: [30, 26] }), interactive: false }).addTo(pies); return; }
-    L.marker(d.c, { icon: L.divIcon({ className: '', html: pieSvg(sh, size), iconSize: [size, size], iconAnchor: [size / 2, size + 8] }), interactive: false }).addTo(pies);
-    if (isOasis(i)) L.marker(d.c, { icon: L.divIcon({ className: '', html: '<span class="obadge">オアシス</span>', iconSize: [60, 18], iconAnchor: [30, size + 26] }), interactive: false }).addTo(pies); });
+  if (mode !== 'power' || map.getZoom() < 11.75) { pies.remove(); return; }
+  addPies(pies, map.getZoom());
   pies.addTo(map);
 }
 map.on('zoomend', drawPies);
@@ -575,9 +623,8 @@ function personHtml(p) {
   <tr><td>地盤</td><td>${where.join('、') || 'まだ入力なし'}</td></tr>${p.memo ? `<tr><td>メモ</td><td>${esc(p.memo)}</td></tr>` : ''}</table>
   <div class="jb"><button data-cand="${esc(p.id)}">この候補者を直す</button></div></div>`;
 }
-function drawCands() {
-  cands.clearLayers();
-  if (!showCands || !['jiban', 'power'].includes(mode) || map.getZoom() < 11.5) { cands.remove(); return; }
+const candsOn = () => showCands && ['jiban', 'power'].includes(mode);
+function addCands(g) {
   const by = {};
   PEOPLE.filter(CF[candFilter][1]).forEach(p => { if (p.home && D.some(d => d.n === p.home)) (by[p.home] = by[p.home] || []).push(p); });
   Object.entries(by).forEach(([dn, ps]) => {
@@ -585,9 +632,14 @@ function drawCands() {
     ps.forEach((p, k) => {
       const html = `<span class="cpin" style="border-color:${pcol(p.n)}"><i style="background:${pcol(p.n)}"></i>${esc(p.n)}${p.t !== '現職' ? `<small>${esc(p.t)}</small>` : ''}</span>`;
       L.marker(d.c, { icon: L.divIcon({ className: '', html, iconSize: [0, 0], iconAnchor: [-14, -18 - k * 22] }), zIndexOffset: 1000 })
-        .bindPopup(() => personHtml(p), { maxWidth: 280, autoPanPaddingTopLeft: L.point(10, 120) }).addTo(cands);
+        .bindPopup(() => personHtml(p), { maxWidth: 280, autoPanPaddingTopLeft: L.point(10, 120) }).addTo(g);
     });
   });
+}
+function drawCands() {
+  cands.clearLayers();
+  if (!candsOn() || map.getZoom() < 11.5) { cands.remove(); return; }
+  addCands(cands);
   cands.addTo(map);
 }
 map.on('zoomend', drawCands);
@@ -669,6 +721,73 @@ const panel = document.getElementById('panel');
 document.getElementById('listBtn').onclick = () => panel.classList.toggle('open');
 document.getElementById('closeP').onclick = () => panel.classList.remove('open');
 document.getElementById('allBtn').onclick = () => map.flyToBounds(all.getBounds(), { padding: [10, 10] });
+// ---- 印刷：紙と同じ大きさの地図を別に作り、画面では縮めて見せる ----
+const PAPER = { l: [1040, 700, 'landscape'], p: [715, 1020, 'portrait'] };
+let pmap = null, pview = null, ptimer = 0;
+const pel = id => document.getElementById(id);
+// 画面の凡例から、ボタンや選択欄を除いて紙用にする。選んでいる条件は文字で残す
+function paperKey() {
+  const lg = pel('legend'), out = pel('pkey');
+  if (lg.style.display === 'none') { out.innerHTML = '<div>色は投票区の区分けを表します</div>'; return; }
+  const c = lg.cloneNode(true), src = lg.querySelectorAll('select');
+  c.querySelectorAll('select').forEach((s, k) => {
+    const o = src[k], t = o.selectedOptions[0]?.textContent || '', pins = o.id === 'cSel', lab = s.closest('label.fl');
+    const text = pins ? (candsOn() ? '候補者のピン：' + t : '') : lab ? (o.value ? lab.firstChild.textContent + '：' + t : '') : t;
+    const div = document.createElement('div'); div.textContent = text; (lab || s).replaceWith(div);
+  });
+  if (!candsOn()) c.querySelectorAll('[data-person]').forEach(a => a.parentElement?.remove());
+  c.querySelectorAll('input').forEach(x => x.closest('.lrow').remove());
+  c.querySelectorAll('.lbtn,#syncLine,.lh,summary').forEach(x => x.remove());
+  c.querySelectorAll('details').forEach(x => x.replaceWith(...x.childNodes));
+  c.querySelectorAll('a').forEach(x => x.replaceWith(x.textContent));
+  c.querySelectorAll('.bar').forEach(b => { const w = document.createElement('div'), e = b.nextElementSibling; b.replaceWith(w); w.append(b, e); });
+  c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+  out.replaceChildren(...[...c.children].filter(x => x.textContent.trim()));
+}
+function fitPaper() {
+  if (!pmap) return;
+  const [w, h] = PAPER[pel('pDir').value], v = pel('sview'), k = Math.min(1, (v.clientWidth - 24) / w);
+  pel('page').style.transform = `scale(${k})`;
+  Object.assign(pel('sfit').style, { width: w * k + 'px', height: h * k + 'px' });
+}
+function drawPaper() {
+  const [w, h, dir] = PAPER[pel('pDir').value], go = pel('pGo');
+  if (pmap) pmap.remove();
+  clearTimeout(ptimer);
+  Object.assign(pel('page').style, { width: w + 'px', height: h + 'px' });
+  pel('pageSize').textContent = `@page{size:A4 ${dir};margin:8mm}`;
+  pel('pTitle').textContent = '田原市 投票区マップ' + (mode === 'area' ? '' : '　' + MODES[mode].name);
+  pel('pDate').textContent = new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' }) + '印刷・区域の線は目安です';
+  paperKey();
+  pmap = L.map('pmap', { zoomControl: false, dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0, fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false });
+  pmap.attributionControl.setPrefix(false);
+  pmap.fitBounds(pel('pArea').value === 'all' ? all.getBounds() : pview, { padding: pel('pArea').value === 'all' ? [12, 12] : [0, 0], animate: false });
+  if (map.hasLayer(all)) D.forEach((d, i) => L.polygon(d.polys, { ...style(i, false), interactive: false }).addTo(pmap));
+  D.forEach(d => L.marker(d.c, { icon: L.divIcon({ className: '', html: '', iconSize: [0, 0] }), interactive: false }).bindTooltip(d.lbl.getTooltip().getContent(), { permanent: true, direction: 'center', className: 'dl' }).addTo(pmap));
+  if (mode === 'power') addPies(pmap, pmap.getZoom());
+  if (candsOn()) addCands(pmap);
+  const help = pel('pHelp'), ready = t => { clearTimeout(ptimer); go.disabled = false; go.textContent = '印刷する'; help.textContent = t || '下が紙の見本です。印刷の画面で向きが違うときは、そこで横・縦を選び直してください。' + (navigator.standalone ? '印刷の画面が出ないときは、Safariでこのアプリをひらいて印刷してください。' : ''); };
+  if (!pel('pBase').value) return fitPaper(), ready();
+  const base = Object.values(bases).find(b => map.hasLayer(b)) || bases['淡色地図'];
+  let bad = 0;
+  go.disabled = true; go.textContent = '準備中…'; help.textContent = '背景の地図を読み込んでいます。';
+  const slow = '背景の地図の一部を読み込めませんでした。このまま印刷するか、範囲を選び直してください。';
+  ptimer = setTimeout(() => ready(slow), 12000);
+  L.tileLayer(base._url, { maxZoom: 18, attribution: att }).on('tileerror', () => bad++).on('load', () => ready(bad ? slow : '')).addTo(pmap);
+  fitPaper();
+}
+function openPaper() { map.closePopup(); pview = map.getBounds(); pel('sheet').classList.add('open'); document.body.classList.add('sheet'); drawPaper(); }
+function closePaper() { clearTimeout(ptimer); if (pmap) pmap.remove(); pmap = null; pel('sheet').classList.remove('open'); document.body.classList.remove('sheet'); pel('pageSize').textContent = ''; }
+pel('printBtn').onclick = openPaper;
+pel('pClose').onclick = closePaper;
+pel('pGo').onclick = () => window.print();
+['pArea', 'pDir', 'pBase'].forEach(id => pel(id).onchange = drawPaper);
+addEventListener('resize', fitPaper);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && pmap) closePaper();
+  // 地図を見ているときの Cmd+P / Ctrl+P は、先に見本をひらく
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'p' && !pmap && document.querySelector('#nav [data-v=map]').getAttribute('aria-current') === 'true') { e.preventDefault(); openPaper(); }
+});
 // ---- 同期（Googleスプレッドシート本部） ----
 const SKEY = 'tahara_sync2_v1';
 let SYNC = { on: false, url: '', name: '', key: '', queue: [], rev: 0, at: '', by: '', role: '', last: '', err: '', log: [] };
