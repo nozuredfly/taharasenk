@@ -199,7 +199,7 @@ form{display:grid;gap:14px;margin-top:12px}form label{font-weight:700;font-size:
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}.per{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.per div{background:var(--panel);border-radius:8px;padding:10px}.per b{display:block}.per strong{font-size:24px;line-height:1.2}.per .now{outline:2px solid var(--hot)}.gr{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin-top:6px}.gr i{display:block;height:12px;background:var(--sea);border-radius:3px;min-width:2px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.act{display:flex;gap:8px;flex-wrap:wrap}.act .go{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips button{font-size:14px;padding:4px 10px;font-weight:400;text-align:start}
-[hidden]{display:none!important}a{color:inherit}
+#frs:disabled,#rgo:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}a{color:inherit}
 </style>
 <div id="scr" hidden>
 <section id="v-area" class="w" hidden><button data-map style="margin-block:14px">地図へ戻る</button><form id="fq" class="box" hidden style="margin:0 0 22px">
@@ -226,7 +226,7 @@ form{display:grid;gap:14px;margin-top:12px}form label{font-weight:700;font-size:
  <div class="act" style="margin-top:12px"><input id="q" type="search" aria-label="記録を検索" placeholder="話題・内容・投票区で検索" style="flex:1"><button id="csv">CSVで控える</button></div><div id="list"></div></div><div class="box" style="margin-top:28px"><b>保存先</b><p id="st" class="meta"></p><div class="act" style="margin-top:8px"><button data-sync>共有の設定</button><button data-data>控えと引っ越し</button></div></div></section>
 <section id="v-cand" class="w" hidden><div class="top" style="padding-top:22px;margin:0"><h2>候補者</h2><button id="addC">候補者を追加</button></div><div id="cands"></div></section>
 <section id="v-post" class="w" hidden><button data-map style="margin-block:14px">地図へ戻る</button><div class="top"><h2>ポスティング</h2><button class="go" data-fadd>配った枚数を記録</button></div>
- <div class="act" style="margin-top:12px"><label style="flex:1;font-size:14px">チラシ<select id="ff"></select></label><button id="fcsv" style="align-self:end">CSVで控える</button></div><div id="fly"></div></section>
+ <div class="act" style="margin-top:12px"><label style="flex:1 1 220px;font-size:14px">チラシ<select id="ff"></select></label><button id="fcsv" style="align-self:end">CSVで控える</button><button id="frs" style="align-self:end;color:var(--hot)">まとめてリセット</button></div><div id="fbk"></div><div id="fly"></div></section>
 <section id="v-sns" class="w" hidden><div id="mvw"><div class="top" style="padding-top:22px;margin:0"><h2>動き</h2><label style="font-size:14px">刻み<select id="step"><option value="7">7日ごと</option><option value="1">1日ごと</option></select></label></div><div id="mv"></div></div>
  <div class="top" style="padding-top:28px;margin:0"><h2>SNS・動画の投稿</h2><button class="go" id="addP">投稿を登録</button></div>
  <div class="act" style="margin-top:12px"><label style="flex:1;font-size:14px">候補者<select id="sc2"></select></label><button id="pcsv" style="align-self:end">CSVで控える</button></div><div id="sns"></div></section>
@@ -265,6 +265,11 @@ form{display:grid;gap:14px;margin-top:12px}form label{font-weight:700;font-size:
  <label>チラシの名前<small>同じチラシは毎回同じ名前に。種類ごとに分けて見られます</small><input id="f-flyer" list="flys" maxlength="60" autocomplete="off" placeholder="例：活動報告 12月号"></label><datalist id="flys"></datalist>
  <label>メモ<small>配れなかった場所など。個人の名前や住所は書かないでください</small><input id="f-memo" maxlength="300" autocomplete="off"></label>
  <div class="act"><button class="go" id="fsv">保存する</button><button id="fnx" value="next">保存して次の地区へ</button><button type="button" data-x>閉じる</button><button type="button" id="fdel">削除</button></div><p id="ef" class="meta" role="alert"></p></form></dialog>
+
+<dialog id="dr" aria-labelledby="drh"><h2 id="drh">配った枚数をリセット</h2><form id="fr1">
+ <p id="r-what"></p><p class="meta" id="r-note"></p>
+ <label style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="r-ok" style="width:24px;min-height:24px;flex:none;accent-color:#c5311a">上の記録を消してよい</label>
+ <div class="act"><button id="rgo" disabled style="flex:1;background:var(--hot);color:#fff">リセットする</button><button type="button" data-x>やめる</button></div><p id="er" class="meta" role="alert"></p></form></dialog>
 
 <dialog id="dp" aria-labelledby="dph"><h2 id="dph">投稿を登録</h2><form id="fp1">
  <label>リンク<small>貼ると、媒体を自動で選びます</small><input id="p-url" type="url" maxlength="600" autocomplete="off" placeholder="https://"></label>
@@ -1166,7 +1171,7 @@ function brief(a){if(mode==='post'){const l=flyers.filter(x=>x.area===a),h=hhOf(
  const g=voices.filter(v=>v.area===a),t=byTopic(g),l=look(a)[0],x=diff(g.filter(v=>v.hit!=='知られていなかった'));
  return`<div class="jb" style="border:0;margin:0;padding:0 0 6px"><b>${esc(a)}に届いた声</b> ${g.length?`違う出どころ${weigh(g).src}か所・${g.length}件 ${x.a+x.b?`<br>前の7日${x.b}か所 → 直近7日${x.a}か所`:''}${t.slice(0,3).map(y=>`<br>・${esc(y.t)}（${y.src}か所${y.g.every(v=>v.kind==='噂')?'、噂・未確認':''}）`).join('')}`:'まだ記録がありません'}${l?`<br><b style="font-size:13px">AIの見立て</b> ${esc((l.sum||'').slice(0,90))}${(l.sum||'').length>90?'…':''}`:''}<br><button data-area="${esc(a)}">声を入れる・情勢を見る</button></div>`}
 function draw(){
- $('scr').hidden=view==='map';if(view==='area'){quick();aiPane()}if(view==='sns')snsDraw();if(view==='post')flyDraw();
+ $('scr').hidden=view==='map';if(view==='area'){quick();aiPane()}if(view==='sns')snsDraw();if(view==='post'){flyDraw();rcss()}
  for(const v of['area','list','sns','cand','post'])$('v-'+v).hidden=v!==view;
  document.querySelectorAll('#nav [data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===(['area','post'].includes(view)?'map':view)));
  const left=Math.round((new Date(2027,0,31)-new Date(day()+'T00:00'))/864e5);
@@ -1240,6 +1245,18 @@ $('ff1').onsubmit=async e=>{e.preventDefault();const next=e.submitter?.id==='fnx
  if(await put(next?'fnx':'fsv','ef',()=>ref.set(o))){setMode(mode);say(`${o.area}${o.town?'・'+o.town:''}に${n.toLocaleString()}枚を保存しました`,old?null:()=>ref.delete().then(()=>setMode(mode),()=>say('元に戻せませんでした')));
   if(!next)return $('df').close();const s=$('f-town');s.selectedIndex=s.selectedIndex&&s.selectedIndex<s.options.length-1?s.selectedIndex+1:0;$('f-n').value=$('f-memo').value='';fhint();$('ef').textContent=`${o.town||o.area}の${n.toLocaleString()}枚を保存しました。続けて入れられます。`;$('f-n').focus()}};
 $('fdel').onclick=async()=>{const x=flyers.find(p=>p.id===editF);if(x&&await put('fdel','ef',()=>db.collection('flyers').doc(x.id).delete())){$('df').close();setMode(mode);say('削除しました',()=>db.collection('flyers').doc(x.id).set(strip(x)).then(()=>setMode(mode),()=>say('元に戻せませんでした')))}};
+// まとめてリセット。今しぼり込んでいるチラシの記録だけを消し、消した中身はこの端末に残して後からでも戻せるようにする
+const RKEY='tahara_fly_reset';let rids=[];
+const rback=()=>{try{const o=JSON.parse(localStorage.getItem(RKEY));return o&&o.l&&o.l.length?o:null}catch{return null}};
+const rcss=()=>{const o=rback(),l=fpick();$('frs').disabled=!l.length;$('fbk').innerHTML=o?`<div class="box"><p class="meta">${esc(hhmm(new Date(o.t).toISOString()))}に${o.l.length}件・${fsum(o.l).toLocaleString()}枚をリセットしました。この端末からだけ、元に戻せます。</p><button data-rback style="margin-top:8px">リセットを元に戻す</button></div>`:''};
+$('frs').onclick=()=>{const l=fpick(),f=$('ff').value;if(!l.length)return;rids=l.map(x=>x.id);$('r-what').innerHTML=`${f?`チラシ「${esc(f.slice(2)||'名前なし')}」の`:'すべての'}ポスティングの記録 <b>${l.length}件・${fsum(l).toLocaleString()}枚</b>を消して、0枚に戻します。`;
+ $('r-note').textContent=(SYNC.on?'共有しているシートと、ほかの人の画面からも消えます。':'')+'声や地盤など、ほかの記録は消えません。';$('r-ok').checked=false;$('rgo').disabled=true;$('er').textContent='';$('dr').showModal()};
+$('r-ok').onchange=()=>{$('rgo').disabled=!$('r-ok').checked};
+$('fr1').onsubmit=async e=>{e.preventDefault();if(!$('r-ok').checked)return;const l=flyers.filter(x=>rids.includes(x.id)),was=localStorage.getItem(RKEY);
+ const ok=await put('rgo','er',async()=>{try{localStorage.setItem(RKEY,JSON.stringify({t:Date.now(),l}))}catch{throw new Error('full')}
+  try{commit(l.map(x=>({t:'kDel',c:'flyers',id:x.id})))}catch(e){was?localStorage.setItem(RKEY,was):localStorage.removeItem(RKEY);throw e}});
+ if(!ok)return;$('dr').close();setMode(mode);draw();top();say(`${l.length}件をリセットしました`,runback)};
+function runback(){const o=rback();if(!o)return;try{commit(o.l.filter(x=>!K.flyers[x.id]).map(x=>({t:'kPut',c:'flyers',id:x.id,d:strip(x)})));localStorage.removeItem(RKEY);setMode(mode);draw();say(`${o.l.length}件を元に戻しました`)}catch(e){say(WHY[e.message]||'元に戻せませんでした')}}
 $('fcsv').onclick=()=>save(newest(flyers).map(x=>({配った日:x.date,投票区:x.area,地区:x.town,枚数:x.n,チラシ:x.flyer,配った人:x.who,メモ:x.memo})),'posting');
 $('p-url').oninput=()=>{const l=link($('p-url').value);if(l)$('p-media').value=l.m};$('sc2').onchange=()=>{pid=null;draw()};
 $('fp1').onsubmit=async e=>{e.preventDefault();const raw=$('p-url').value.trim(),l=raw?link(raw):null,o=nums('p'),old=posts.find(p=>p.id===editP);if(raw&&!l){$('ep').textContent='リンクの形が正しくないようです。';return}if(!o){$('ep').textContent='数字は「1200」や「1.2万」の形で入れてください。';return}
@@ -1278,7 +1295,7 @@ root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  if('map'in d)go('map');else if('sync'in d)openSync();else if('data'in d)openData();
  else if(d.t!==undefined){topic=d.t;view='list';draw();top()}else if('back'in d){topic=null;draw();top()}
  else if(d.e){const v=voices.find(x=>x.id===d.e);v&&openV(v)}else if(d.c)openC(d.c);
- else if('fadd'in d)openF(null,d.fadd||'',d.ft);else if(d.fe){const x=flyers.find(y=>y.id===d.fe);x&&openF(x)}else if(d.fa)openArea(d.fa);
+ else if('rback'in d)runback();else if('fadd'in d)openF(null,d.fadd||'',d.ft);else if(d.fe){const x=flyers.find(y=>y.id===d.fe);x&&openF(x)}else if(d.fa)openArea(d.fa);
  else if('add'in d)openV();else if(b.id==='addC')openC();
  else if(d.k){$('eq').textContent='';qc=qc===d.k?'':d.k;quick()}else if(d.r){$('eq').textContent='';qs=qs===d.r?'':d.r;quick()}else if('all'in d){qall=true;quick()}else if(d.src!==undefined)$('q-src').value=d.src
  else if(d.ma){setMode('move');openArea(d.ma)}else if(d.p){pid=d.p;draw();top()}else if('pb'in d){pid=null;draw()}else if('pn'in d)openN();else if('pl'in d)openL();else if('pe'in d)openP(posts.find(p=>p.id===pid));else if(b.id==='addP')openP()
